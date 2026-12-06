@@ -1,4 +1,4 @@
-use super::*;
+use super::{clone_and_commit, run};
 
 #[test]
 fn pull_menu_no_remote_or_upstream_set() {

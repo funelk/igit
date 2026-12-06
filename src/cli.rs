@@ -5,13 +5,13 @@ use clap::{CommandFactory, Parser, Subcommand};
 use clap_complete::Shell;
 
 #[derive(Default, Debug, Parser)]
-#[command(name = "gitu")]
+#[command(name = "igit")]
 #[command(flatten_help = true)]
 pub struct Args {
     #[command(subcommand)]
     pub command: Option<Commands>,
 
-    /// Send keys on startup (eg: `gitu -k ll`).
+    /// Send keys on startup (eg: `igit -k ll`).
     ///     It is possible to send:
     ///     - single char-keys: a, b, c, ...
     ///     - special keys: <backspace>, <enter>, <up>, <tab>, <delete>, <esc>, ...
@@ -23,7 +23,7 @@ pub struct Args {
     #[clap(long, action)]
     pub print: bool,
 
-    /// Enable logging to 'gitu.log'
+    /// Enable logging to 'igit.log'
     #[clap(long, action)]
     pub log: bool,
 
@@ -48,14 +48,14 @@ pub enum Commands {
     },
     /// Print a shell completion script to stdout.
     ///
-    /// Example (bash): `gitu completion bash > ~/.local/share/bash-completion/completions/gitu`
+    /// Example (bash): `igit completion bash > ~/.local/share/bash-completion/completions/igit`
     Completion {
         /// The shell to generate a completion script for
         shell: Shell,
     },
 }
 
-/// Write a shell completion script for `gitu` to the given writer.
+/// Write a shell completion script for `igit` to the given writer.
 pub fn completions(shell: Shell, out: &mut impl io::Write) {
     let mut cmd = Args::command();
     let bin_name = cmd.get_name().to_string();

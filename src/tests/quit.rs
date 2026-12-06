@@ -1,15 +1,13 @@
-use super::*;
-
 #[test]
 pub(crate) fn quit() {
     let app = snapshot!(setup_clone!(), "q");
-    assert!(app.state.quit);
+    assert!(app.test_view_model().should_quit());
 }
 
 #[test]
 pub(crate) fn quit_from_menu() {
     let app = snapshot!(setup_clone!(), "hq");
-    assert!(!app.state.quit);
+    assert!(!app.test_view_model().should_quit());
 }
 
 #[test]
@@ -18,7 +16,7 @@ pub(crate) fn confirm_quit_prompt() {
     ctx.config().general.confirm_quit.enabled = true;
 
     let app = snapshot!(ctx, "q");
-    assert!(!app.state.quit);
+    assert!(!app.test_view_model().should_quit());
 }
 
 #[test]
@@ -27,5 +25,5 @@ pub(crate) fn confirm_quit() {
     ctx.config().general.confirm_quit.enabled = true;
 
     let app = snapshot!(ctx, "qy");
-    assert!(app.state.quit);
+    assert!(app.test_view_model().should_quit());
 }

@@ -1,4 +1,4 @@
-use super::*;
+use super::{TestContext, commit, run, run_ignore_status};
 
 fn setup_cherry_pickable(ctx: TestContext) -> TestContext {
     run(&ctx.dir, &["git", "checkout", "-b", "other-branch"]);

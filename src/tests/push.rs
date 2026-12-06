@@ -1,4 +1,4 @@
-use super::*;
+use super::{commit, run};
 
 #[test]
 fn push_menu_no_remote_or_upstream_set() {

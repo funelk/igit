@@ -1,4 +1,4 @@
-use super::*;
+use super::{TestContext, commit, fs, keys, run};
 
 fn setup(ctx: TestContext) -> TestContext {
     run(&ctx.dir, &["git", "checkout", "-b", "merged"]);
@@ -124,7 +124,10 @@ fn discard_staged_binary_file() {
     commit(&ctx.dir, "binary-file", "\0original");
     fs::write(ctx.dir.join("binary-file"), b"\0staged").unwrap();
     run(&ctx.dir, &["git", "add", "binary-file"]);
+    let dir = ctx.dir.clone();
     snapshot!(ctx, "jjKy");
+    assert_eq!(fs::read(dir.join("binary-file")).unwrap(), b"\0original");
+    assert!(run(&dir, &["git", "diff", "--cached"]).is_empty());
 }
 
 #[test]

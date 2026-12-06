@@ -1,0 +1,25 @@
+---
+source: src/tests/pull.rs
+expression: ctx.redact_buffer()
+---
+▌On branch new-branch                                                           |
+                                                                                |
+ Recent commits                                                                 |
+ b66a0bf main new-branch origin/main add initial-file            Author Name __ |
+                                                                                |
+                                                                                |
+                                                                                |
+                                                                                |
+                                                                                |
+                                                                                |
+                                                                                |
+                                                                                |
+                                                                                |
+                                                                                |
+                                                                                |
+                                                                                |
+                                                                                |
+────────────────────────────────────────────────────────────────────────────────|
+$ git branch --set-upstream-to new-branch new-branch                            |
+warning: not setting branch 'new-branch' as its own upstream                    |
+styles_hash: a43862f7b2763830

@@ -1,0 +1,25 @@
+---
+source: src/tests/rebase.rs
+expression: ctx.redact_buffer()
+---
+▌On branch other-branch                                                         |
+                                                                                |
+ Recent commits                                                                 |
+ 46c81ca main other-branch add new-file                          Author Name __ |
+ b66a0bf origin/main add initial-file                            Author Name __ |
+                                                                                |
+                                                                                |
+                                                                                |
+                                                                                |
+                                                                                |
+                                                                                |
+                                                                                |
+                                                                                |
+                                                                                |
+                                                                                |
+                                                                                |
+                                                                                |
+────────────────────────────────────────────────────────────────────────────────|
+$ git rebase --autostash main                                                   |
+Successfully rebased and updated refs/heads/other-branch.                       |
+styles_hash: 564d9ea2e62dae86

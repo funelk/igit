@@ -1,17 +1,8 @@
 use super::{Action, OpTrait};
-use crate::git;
-use crate::picker::PickerParams;
-use crate::{
-    Res,
-    app::{App, State},
-    item_data::ItemData,
-    menu::arg::Arg,
-    picker::PickerState,
-    term::Term,
-};
+use crate::ops::CommandContext;
+use crate::{ops::command::arg::Arg, view_model::document::item::ItemData};
 
-use std::ffi::OsString;
-use std::{process::Command, rc::Rc};
+use std::process::Command;
 
 pub(crate) fn init_args() -> Vec<Arg> {
     vec![
@@ -23,15 +14,14 @@ pub(crate) fn init_args() -> Vec<Arg> {
 pub(crate) struct MergeContinue;
 impl OpTrait for MergeContinue {
     fn get_action(&self, _target: &ItemData) -> Option<Action> {
-        Some(Rc::new(|app: &mut App, term: &mut Term| {
+        Some(Action::interactive(None, |_| {
             let mut cmd = Command::new("git");
             cmd.args(["merge", "--continue"]);
-            app.run_cmd_interactive(term, cmd)?;
-            Ok(())
+            cmd
         }))
     }
 
-    fn display(&self, _state: &State) -> String {
+    fn display(&self, _state: &CommandContext<'_>) -> String {
         "continue".into()
     }
 }
@@ -39,55 +29,37 @@ impl OpTrait for MergeContinue {
 pub(crate) struct MergeAbort;
 impl OpTrait for MergeAbort {
     fn get_action(&self, _target: &ItemData) -> Option<Action> {
-        Some(Rc::new(|app: &mut App, term: &mut Term| {
+        Some(Action::interactive(None, |_| {
             let mut cmd = Command::new("git");
             cmd.args(["merge", "--abort"]);
-            app.run_cmd_interactive(term, cmd)?;
-            Ok(())
+            cmd
         }))
     }
 
-    fn display(&self, _state: &State) -> String {
+    fn display(&self, _state: &CommandContext<'_>) -> String {
         "abort".into()
     }
-}
-
-fn merge(app: &mut App, term: &mut Term, rev: &str, args: &[OsString]) -> Res<()> {
-    let mut cmd = Command::new("git");
-    cmd.arg("merge");
-    cmd.args(args);
-    cmd.arg(rev);
-    app.run_cmd_interactive(term, cmd)?;
-    Ok(())
 }
 
 pub(crate) struct Merge;
 impl OpTrait for Merge {
     fn get_action(&self, target: &ItemData) -> Option<Action> {
-        let rev = target.rev();
-        Some(Rc::new(move |app: &mut App, term: &mut Term| {
-            let args = app.state.pending_menu.as_ref().unwrap().args();
-            let result = app.pick(
-                term,
-                PickerState::with_refs(PickerParams {
-                    prompt: "Merge".into(),
-                    refs: &git::branches_tags(&app.state.repo)?,
-                    exclude_ref: git::head_ref(&app.state.repo)?,
-                    default: rev.clone(),
-                    allow_custom_input: true,
-                }),
-            )?;
-
-            if let Some(data) = result {
-                let rev = data.display();
-                merge(app, term, rev, &args)?;
-            }
-
-            Ok(())
-        }))
+        let default = target.rev();
+        Some(Action::pick_revision(
+            "Merge",
+            default,
+            crate::ops::command::Menu::Merge,
+            |rev, args| {
+                Action::interactive(None, move |_| {
+                    let mut cmd = Command::new("git");
+                    cmd.arg("merge").args(args).arg(rev);
+                    cmd
+                })
+            },
+        ))
     }
 
-    fn display(&self, _state: &State) -> String {
+    fn display(&self, _state: &CommandContext<'_>) -> String {
         "merge".into()
     }
 }

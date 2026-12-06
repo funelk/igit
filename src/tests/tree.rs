@@ -38,7 +38,7 @@ use temp_dir::TempDir;
 
 use regex::Regex;
 
-use crate::git::tree;
+use crate::repository::git::tree;
 
 /// Commits of the spec, as parent-index lists.
 fn spec_parents(spec: &str) -> Vec<Vec<u32>> {
@@ -326,7 +326,7 @@ fn assert_rows(dir: &Path, revs: &[&str], spec: &str, rows: &[tree::TreeRow]) {
         let (summary, author) = &expected_data[&commit.oid];
         assert_eq!(&commit.summary, summary, "row {i} summary");
         assert_eq!(&commit.author, author, "row {i} author");
-        assert!(!commit.age.is_empty(), "row {i} age");
+        assert!(commit.authored_at.seconds() > 0, "row {i} age");
         assert_eq!(
             commit.short_id,
             git(dir, None, &["git", "rev-parse", "--short", &commit.oid]).trim(),
@@ -355,10 +355,10 @@ fn assert_rows(dir: &Path, revs: &[&str], spec: &str, rows: &[tree::TreeRow]) {
             .associated_references
             .iter()
             .map(|r| match r {
-                crate::item_data::Ref::Head(n) => format!("Head({n})"),
-                crate::item_data::Ref::Tag(n) => format!("Tag({n})"),
-                crate::item_data::Ref::Remote(n) => format!("Remote({n})"),
-                crate::item_data::Ref::Other(n) => format!("Other({n})"),
+                crate::repository::refs::Reference::Head(n) => format!("Head({n})"),
+                crate::repository::refs::Reference::Tag(n) => format!("Tag({n})"),
+                crate::repository::refs::Reference::Remote(n) => format!("Remote({n})"),
+                crate::repository::refs::Reference::Other(n) => format!("Other({n})"),
             })
             .collect();
         let mut got_refs = got_refs;
@@ -414,7 +414,7 @@ fn tree_roots_limit_after_filter() {
 }
 
 /// The rows of `tree_roots` rooted at HEAD (the single-rev case the log
-/// screen starts from).
+/// page starts from).
 fn assert_head_rows(dir: &Path, repo: &git2::Repository, spec: &str) {
     let head = repo.head().unwrap().peel_to_commit().unwrap().id();
     let rows = tree::tree_roots(repo, usize::MAX, &[head], None).unwrap();
@@ -437,7 +437,7 @@ fn assert_tree_matches_git(spec: &str) {
 }
 
 /// A tree of all local branch tips (`local_branch_roots` + `tree_roots`),
-/// the path behind the log screen's "local branches" op.
+/// the path behind the log page's "local branches" op.
 #[test]
 fn tree_of_local_branches() {
     //      0 (main)

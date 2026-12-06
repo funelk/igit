@@ -1,4 +1,4 @@
-use crate::term::TestBuffer;
+use crate::ui::term::TestBuffer;
 use std::{
     fmt::{Formatter, Result},
     hash::{DefaultHasher, Hash, Hasher},

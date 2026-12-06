@@ -1,6 +1,6 @@
 ## Development & Tooling
 
-Here's a place to share and document some tooling in use by Gitu, as well as tooling you may want to use.
+Here's a place to share and document some tooling in use by iGit, as well as tooling you may want to use.
 
 ### Build
 
@@ -9,7 +9,7 @@ extra commands over `cargo test` that you might find useful running locally.
 
 ### Testing
 
-Gitu makes heavy use of snapshot-testing with a library called **Insta** (https://insta.rs/).
+iGit makes heavy use of snapshot-testing with a library called **Insta** (https://insta.rs/).
 Most tests are written on a pretty high level.
 The philosophy is to keep the tests easy to reason about, and make refactoring painless.
 
@@ -18,9 +18,9 @@ Explain user-relevant changes in a `feat:`, `fix:`, `style:` or `perf:`.
 
 Examples:
 - ```feat: ability to stage all files via "Unstaged changes" section```
-- ```fix: crash when opening Gitu on Windows```
+- ```fix: crash when opening iGit on Windows```
 
-For minor, technical changes that are irrelevant to the user of Gitu, you can just use any other format:
+For minor, technical changes that are irrelevant to the user of iGit, you can just use any other format:
 - ```refactor: changes some stuff```
 - ```test: added new test about xyz```
 - ```changed something```

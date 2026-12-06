@@ -1,4 +1,4 @@
-use super::*;
+use super::{commit, fs, run};
 
 #[test]
 fn staged_file() {

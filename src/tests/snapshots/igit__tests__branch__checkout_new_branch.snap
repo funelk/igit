@@ -1,0 +1,25 @@
+---
+source: src/tests/branch.rs
+expression: ctx.redact_buffer()
+---
+▌On branch new                                                                  |
+                                                                                |
+ Recent commits                                                                 |
+ b66a0bf main new origin/main add initial-file                   Author Name __ |
+                                                                                |
+                                                                                |
+                                                                                |
+                                                                                |
+                                                                                |
+                                                                                |
+                                                                                |
+                                                                                |
+                                                                                |
+                                                                                |
+                                                                                |
+                                                                                |
+                                                                                |
+────────────────────────────────────────────────────────────────────────────────|
+$ git checkout -b new                                                           |
+Switched to a new branch 'new'                                                  |
+styles_hash: 72388c1e9cf94b9f

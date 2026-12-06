@@ -1,18 +1,25 @@
 use super::OpTrait;
-use crate::{
-    Action,
-    app::{App, State},
-    git::{self, diff::PatchMode},
-    gitu_diff::Status,
-    item_data::ItemData,
-    term::Term,
-};
-use std::{path::PathBuf, process::Command, rc::Rc};
+use crate::ops::CommandContext;
+use crate::repository::operations::{EditRequest, PatchOperation, PatchSelection, PathOperation};
+use crate::{Action, repository::diff::patch::Status, view_model::document::item::ItemData};
+use std::path::PathBuf;
 
 pub(crate) struct Unstage;
 impl OpTrait for Unstage {
     fn get_action(&self, target: &ItemData) -> Option<Action> {
+        if matches!(target, ItemData::ChangeBlock { .. }) {
+            return super::block::action(target, super::block::Mutation::Unstage);
+        }
         let action = match target {
+            ItemData::LazyFile { key, .. } => unstage_file(key.path.clone()),
+            ItemData::Directory {
+                paths,
+                staged: true,
+                ..
+            } => Action::Paths {
+                operation: PathOperation::Unstage,
+                paths: paths.clone(),
+            },
             ItemData::AllStaged(_) => unstage_staged(),
             ItemData::Delta { diff, file_i, .. } => {
                 let diff_header = &diff.file_diffs[*file_i].header;
@@ -27,63 +34,48 @@ impl OpTrait for Unstage {
                 diff,
                 file_i,
                 hunk_i,
-            } => unstage_patch(diff.format_hunk_patch(*file_i, *hunk_i).into_bytes()),
+            } => Action::Patch {
+                source: diff.clone(),
+                selection: PatchSelection::Hunk {
+                    file: *file_i,
+                    hunk: *hunk_i,
+                },
+                operation: PatchOperation::Unstage,
+            },
             ItemData::HunkLine {
                 diff,
                 file_i,
                 hunk_i,
                 line_i,
                 ..
-            } => unstage_line(
-                diff.format_line_patch(
-                    *file_i,
-                    *hunk_i,
-                    *line_i..(*line_i + 1),
-                    PatchMode::Reverse,
-                )
-                .into_bytes(),
-            ),
+            } => Action::Patch {
+                source: diff.clone(),
+                selection: PatchSelection::Lines {
+                    file: *file_i,
+                    hunk: *hunk_i,
+                    lines: *line_i..*line_i + 1,
+                },
+                operation: PatchOperation::Unstage,
+            },
             _ => return None,
         };
 
         Some(action)
     }
+
     fn is_target_op(&self) -> bool {
         true
     }
 
-    fn display(&self, _state: &State) -> String {
+    fn display(&self, _state: &CommandContext<'_>) -> String {
         "Unstage".into()
     }
 }
 
 fn unstage_staged() -> Action {
-    Rc::new(move |app: &mut App, term: &mut Term| {
-        let mut cmd = Command::new("git");
-        cmd.args(["reset", "HEAD", "--"]);
-
-        app.run_cmd(term, &[], cmd)
-    })
+    Action::Edit(EditRequest::UnstageAll)
 }
 
 fn unstage_file(file: PathBuf) -> Action {
-    Rc::new(move |app: &mut App, term: &mut Term| app.run_cmd(term, &[], git::restore_index(&file)))
-}
-
-fn unstage_patch(input: Vec<u8>) -> Action {
-    Rc::new(move |app: &mut App, term: &mut Term| {
-        let mut cmd = Command::new("git");
-        cmd.args(["apply", "--cached", "--reverse"]);
-
-        app.run_cmd(term, &input, cmd)
-    })
-}
-
-fn unstage_line(input: Vec<u8>) -> Action {
-    Rc::new(move |app: &mut App, term: &mut Term| {
-        let mut cmd = Command::new("git");
-        cmd.args(["apply", "--cached", "--reverse", "--recount"]);
-
-        app.run_cmd(term, &input, cmd)
-    })
+    Action::Edit(EditRequest::UnstageFile(file))
 }

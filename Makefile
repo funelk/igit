@@ -10,11 +10,11 @@ test:
 	git cliff --unreleased
 
 flamegraph:
-	cargo flamegraph --profile profiling --bin gitu
+	cargo flamegraph --profile profiling --bin igit
 
 heaptrack:
 	cargo build --profile profiling
-	heaptrack target/profiling/gitu
+	heaptrack target/profiling/igit
 
 test-depend:
 	cargo install cargo-insta git-cliff || true

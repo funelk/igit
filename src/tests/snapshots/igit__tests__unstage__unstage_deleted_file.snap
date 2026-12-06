@@ -1,0 +1,26 @@
+---
+source: src/tests/unstage.rs
+assertion_line: 34
+expression: ctx.redact_buffer()
+---
+ On branch main                                                                 |
+ Your branch is ahead of 'origin/main' by 1 commit(s).                          |
+                                                                                |
+▌Unstaged changes (1)                                                           |
+▌deleted    to-delete                                                           |
+▌@@ -1,2 +0,0 @@                                                                |
+▌-testing                                                                       |
+▌-testtest                                                                      |
+                                                                                |
+ Recent commits                                                                 |
+ 0341425 main add to-delete                                      Author Name __ |
+ b66a0bf origin/main add initial-file                            Author Name __ |
+                                                                                |
+                                                                                |
+                                                                                |
+                                                                                |
+                                                                                |
+                                                                                |
+────────────────────────────────────────────────────────────────────────────────|
+$ git --literal-pathspecs restore --staged -- to-delete                         |
+styles_hash: 8a9b5bf3a2adf041

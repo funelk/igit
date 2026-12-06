@@ -1,5 +1,7 @@
 /target
 *.snap.new
+/igit.log
+/ugit.log
 /gitu.log
 .direnv
 result

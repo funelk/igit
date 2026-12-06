@@ -1,4 +1,4 @@
-use super::*;
+use super::{commit, fs, keys, run};
 
 #[test]
 fn commit_menu() {

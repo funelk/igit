@@ -1,0 +1,20 @@
+//! Compatibility values for the synchronous porcelain-v1 parser.
+pub(crate) use crate::repository::status::BranchStatus;
+#[derive(Debug, PartialEq, Eq)]
+pub(crate) struct Status {
+    pub branch_status: BranchStatus,
+    pub files: Vec<StatusFile>,
+}
+
+#[derive(Debug, PartialEq, Eq)]
+pub(crate) struct StatusFile {
+    pub status_code: [char; 2],
+    pub path: String,
+    pub new_path: Option<String>,
+}
+
+impl StatusFile {
+    pub fn is_untracked(&self) -> bool {
+        self.status_code == ['?', '?']
+    }
+}

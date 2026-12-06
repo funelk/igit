@@ -1,0 +1,26 @@
+---
+source: src/tests/stage.rs
+assertion_line: 75
+expression: ctx.redact_buffer()
+---
+ On branch main                                                                 |
+ Your branch is ahead of 'origin/main' by 2 commit(s).                          |
+                                                                                |
+▌Staged changes (1)                                                             |
+▌deleted    script.sh                                                           |
+▌@@ -1,2 +0,0 @@                                                                |
+▌-#!/bin/bash                                                                   |
+▌-echo hello                                                                    |
+                                                                                |
+ Recent commits                                                                 |
+ af83421 main add executable script                              Author Name __ |
+ 289f1e5 add script.sh                                           Author Name __ |
+ b66a0bf origin/main add initial-file                            Author Name __ |
+                                                                                |
+                                                                                |
+                                                                                |
+                                                                                |
+                                                                                |
+────────────────────────────────────────────────────────────────────────────────|
+$ git --literal-pathspecs add -- script.sh                                      |
+styles_hash: e8850e6a55f1e7a6

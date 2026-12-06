@@ -1,6 +1,6 @@
 //! Key constants used in integration tests.
 //!
-//! These mirror the default bindings in `src/default_config.toml`. When a
+//! These mirror the default bindings in `src/config/default_config.toml`. When a
 //! keybinding changes, update both the default config and the matching
 //! constant here.
 //!

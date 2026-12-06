@@ -1,0 +1,26 @@
+---
+source: src/tests/discard.rs
+assertion_line: 36
+expression: ctx.redact_buffer()
+---
+ On branch main                                                                 |
+ Your branch is up to date with 'origin/main'.                                  |
+                                                                                |
+▌Recent commits                                                                 |
+▌b66a0bf main origin/main add initial-file                       Author Name __ |
+                                                                                |
+                                                                                |
+                                                                                |
+                                                                                |
+                                                                                |
+                                                                                |
+                                                                                |
+                                                                                |
+                                                                                |
+                                                                                |
+                                                                                |
+                                                                                |
+────────────────────────────────────────────────────────────────────────────────|
+$ git --literal-pathspecs clean --force -- some-file                            |
+Removing some-file                                                              |
+styles_hash: 8a2bb54b013d3297

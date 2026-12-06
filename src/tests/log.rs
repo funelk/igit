@@ -1,4 +1,4 @@
-use super::*;
+use super::{TestContext, commit, fs, keys, run};
 
 fn setup(ctx: TestContext) -> TestContext {
     commit(&ctx.dir, "third commit", "");
@@ -266,7 +266,7 @@ fn log_all_refs() {
 #[test]
 fn log_empty_branch() {
     // Regression for #262: showing the log of a branch with no commits used to
-    // panic ("index out of bounds") because the log screen had no items but the
+    // panic ("index out of bounds") because the log page had no items but the
     // cursor still indexed into it.
     let mut ctx = setup_clone!();
     run(&ctx.dir, &["rm", "-rf", ".git"]);

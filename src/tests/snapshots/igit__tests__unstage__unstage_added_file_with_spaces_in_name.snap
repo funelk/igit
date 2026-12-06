@@ -1,0 +1,26 @@
+---
+source: src/tests/unstage.rs
+assertion_line: 54
+expression: ctx.redact_buffer()
+---
+ On branch main                                                                 |
+ Your branch is up to date with 'origin/main'.                                  |
+                                                                                |
+▌Untracked files                                                                |
+▌file with space.txt                                                            |
+                                                                                |
+ Recent commits                                                                 |
+ b66a0bf main origin/main add initial-file                       Author Name __ |
+                                                                                |
+                                                                                |
+                                                                                |
+                                                                                |
+                                                                                |
+                                                                                |
+                                                                                |
+                                                                                |
+                                                                                |
+                                                                                |
+────────────────────────────────────────────────────────────────────────────────|
+$ git --literal-pathspecs restore --staged -- file with space.txt               |
+styles_hash: a7e8bd68a8096967

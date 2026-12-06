@@ -1,6 +1,5 @@
 use clap::Parser;
-use gitu::{
-    Res,
+use igit::{
     cli::{self, Args, Commands},
     config::{self, Config},
     error::Error,
@@ -19,12 +18,16 @@ fn main() -> std::process::ExitCode {
     }
 }
 
-fn start() -> Res<()> {
+fn start() -> igit::Result<()> {
     let args = Args::parse();
     if args.version {
         // Setting cargo_suffix enables falling back to Cargo.toml for version
-        // `cargo install --locked gitu` would fail otherwise, as there's no git repo
-        println!("gitu {}", git_version::git_version!(cargo_suffix = ""));
+        // `cargo install --locked igit` would fail otherwise, as there's no git repo
+        println!(
+            "igit {} ({})",
+            env!("CARGO_PKG_VERSION"),
+            git_version::git_version!(cargo_suffix = "")
+        );
         return Ok(());
     }
 
@@ -36,7 +39,7 @@ fn start() -> Res<()> {
     }
 
     if args.log {
-        simple_logging::log_to_file(gitu::LOG_FILE_NAME, LevelFilter::Debug)
+        simple_logging::log_to_file(igit::LOG_FILE_NAME, LevelFilter::Debug)
             .map_err(Error::OpenLogFile)?;
     }
 
@@ -62,9 +65,9 @@ fn start() -> Res<()> {
     result
 }
 
-fn setup_term_and_run(term: &mut Term, config: Arc<Config>, args: &Args) -> Res<()> {
+fn setup_term_and_run(term: &mut Term, config: Arc<Config>, args: &Args) -> igit::Result<()> {
     log::debug!("Starting app");
-    gitu::run(config, args, term)
+    igit::run(config, args, term)
 }
 
 fn print_err<T, E: Display>(result: Result<T, E>) {

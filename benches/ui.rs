@@ -3,14 +3,14 @@ use std::sync::Arc;
 
 use criterion::{Criterion, criterion_group, criterion_main};
 use git2::Repository;
-use gitu::app::App;
-use gitu::cli::{Args, Commands};
-use gitu::config;
-use gitu::term::{TermBackend, TestBuffer};
+use igit::application::Application;
+use igit::cli::{Args, Commands};
+use igit::config;
+use igit::term::{TermBackend, TestBuffer};
 
 const REFERENCE: &str = "f4de01c0a12794d7b42a77b2138aa64119b90ea5";
 
-/// Times a redraw of an already-built screen, leaving repo access, diff
+/// Times a redraw of an already-built page, leaving repo access, diff
 /// parsing and item creation out of the measurement.
 fn bench_redraw(c: &mut Criterion, name: &str, size: (u16, u16)) {
     c.bench_function(name, |b| {
@@ -28,7 +28,7 @@ fn bench_redraw(c: &mut Criterion, name: &str, size: (u16, u16)) {
 
         let config = Arc::new(config::init_config(args.config.clone()).unwrap());
         let repo = Rc::new(Repository::open_from_env().unwrap());
-        let mut app = App::create(repo, size, &args, config, false).unwrap();
+        let mut app = Application::new(repo, size, &args, config, false).unwrap();
 
         b.iter(|| app.redraw_now(&mut term).unwrap());
     });

@@ -1,12 +1,12 @@
 use std::borrow::Cow;
 
-use crate::style::Style;
+use crate::config::style::Style;
 use unicode_segmentation::UnicodeSegmentation;
 
 use crate::config::Config;
-use crate::picker::PickerState;
 use crate::ui::layout::opts;
 use crate::ui::{DASHES, UiTree, layout_cursor, layout_span, repeat_chars};
+use crate::view_model::picker::PickerState;
 
 const MAX_ITEMS_DISPLAY: usize = 10;
 
@@ -16,6 +16,16 @@ pub(crate) fn layout_picker<'a>(
     state: &'a PickerState,
     config: &Config,
     width: usize,
+) {
+    layout_picker_rows(layout, state, config, width, MAX_ITEMS_DISPLAY);
+}
+
+pub(crate) fn layout_picker_rows<'a>(
+    layout: &mut UiTree<'a>,
+    state: &'a PickerState,
+    config: &Config,
+    width: usize,
+    max_items: usize,
 ) {
     // Separator line
     let separator_style = Style::from(&config.style.separator);
@@ -39,10 +49,11 @@ pub(crate) fn layout_picker<'a>(
     // Calculate visible items range (scroll window)
     let cursor = state.cursor();
     let total_items = state.filtered_items().count();
-    let visible_count = MAX_ITEMS_DISPLAY.min(total_items);
-    let start = calculate_visible_range(cursor, total_items, MAX_ITEMS_DISPLAY);
+    let list_rows = max_items.saturating_sub(usize::from(state.loading_label().is_some()));
+    let visible_count = list_rows.min(total_items);
+    let start = calculate_visible_range(cursor, total_items, list_rows);
 
-    // Render items - always show MAX_ITEMS_DISPLAY rows for fixed height
+    // Reserve the requested row count so filtering keeps panel height stable
     let mut rendered_count = 0;
     for (display_idx, (original_idx, item)) in state
         .filtered_items()
@@ -58,7 +69,7 @@ pub(crate) fn layout_picker<'a>(
         };
 
         layout.row(opts(), |layout| {
-            // Selection indicator (cursor bar like status screen)
+            // Selection indicator (cursor bar like status page)
             if is_selected {
                 let cursor_style: Style = (&config.style.cursor).into();
                 let indicator = format!("{}", config.style.cursor.symbol);
@@ -77,8 +88,15 @@ pub(crate) fn layout_picker<'a>(
         rendered_count += 1;
     }
 
+    if let Some(label) = state.loading_label() {
+        layout.row(opts(), |layout| {
+            layout_span(layout, (label.into(), info_style));
+        });
+        rendered_count += 1;
+    }
+
     // Fill remaining rows with empty lines to maintain fixed height
-    for _ in rendered_count..MAX_ITEMS_DISPLAY {
+    for _ in rendered_count..max_items {
         layout.row(opts(), |layout| {
             layout_span(layout, (" ".into(), Style::new()));
         });
@@ -138,10 +156,10 @@ fn render_highlighted_text<'a>(
 
 #[cfg(test)]
 mod tests {
-    use super::*;
+    use super::{Style, layout_picker};
     use crate::config::Config;
-    use crate::picker::{PickerData, PickerItem, PickerState};
     use crate::ui::layout::LayoutTree;
+    use crate::view_model::picker::{PickerData, PickerItem, PickerState};
     use crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
     use itertools::Itertools;
     use std::collections::BTreeMap;

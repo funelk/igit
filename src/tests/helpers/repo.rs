@@ -19,7 +19,7 @@ fn open_repo(dir: &Path) -> git2::Repository {
 
 #[macro_export]
 macro_rules! repo_setup_clone {
-    () => {{ RepoTestContext::setup_clone(function_name!()) }};
+    () => {{ $crate::tests::helpers::RepoTestContext::setup_clone(::stdext::function_name!()) }};
 }
 
 impl RepoTestContext {
@@ -59,7 +59,7 @@ impl RepoTestContext {
     }
 }
 
-/// Just to make sure we're not accidentally modifying gitu's repo
+/// Just to make sure we're not accidentally modifying igit's repo
 fn assert_local_test_repo(local_dir: &Path, remote_dir: &Path) {
     assert_eq!(
         run(local_dir, &["git", "log", "--oneline", "--graph", "--all"]),

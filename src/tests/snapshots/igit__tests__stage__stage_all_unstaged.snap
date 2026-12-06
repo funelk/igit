@@ -1,0 +1,25 @@
+---
+source: src/tests/stage.rs
+expression: ctx.redact_buffer()
+---
+ On branch main                                                                 |
+ Your branch is ahead of 'origin/main' by 2 commit(s).                          |
+                                                                                |
+▌Staged changes (2)                                                             |
+▌modified   firstfile                                                           |
+▌@@ -1,2 +1 @@                                                                  |
+▌-testing                                                                       |
+▌-testtest                                                                      |
+▌+blahonga                                                                      |
+▌modified   secondfile                                                          |
+▌@@ -1,2 +1 @@                                                                  |
+▌-testing                                                                       |
+▌-testtest                                                                      |
+▌+blahonga                                                                      |
+                                                                                |
+ Recent commits                                                                 |
+ 0c2c6c3 main add secondfile                                     Author Name __ |
+ 223428c add firstfile                                           Author Name __ |
+────────────────────────────────────────────────────────────────────────────────|
+$ git add -u .                                                                  |
+styles_hash: 905ec7ef5bf07a3

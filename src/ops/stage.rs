@@ -1,20 +1,34 @@
 use super::OpTrait;
+use crate::ops::CommandContext;
+use crate::repository::operations::{EditRequest, PatchOperation, PatchSelection, PathOperation};
 use crate::{
-    Action,
-    app::{App, State},
-    git::diff::{Diff, PatchMode},
-    gitu_diff::Status,
-    item_data::ItemData,
-    term::Term,
+    Action, repository::diff::patch::Status, view_model::document::diff::DiffPresentation,
+    view_model::document::item::ItemData,
 };
-use std::{ffi::OsString, process::Command, rc::Rc};
+use std::{ffi::OsString, rc::Rc};
 
 pub(crate) struct Stage;
 impl OpTrait for Stage {
     fn get_action(&self, target: &ItemData) -> Option<Action> {
+        if matches!(target, ItemData::ChangeBlock { .. }) {
+            return super::block::action(target, super::block::Mutation::Stage);
+        }
         let action = match target {
+            ItemData::LazyFile { key, .. } => stage_file(key.path.clone().into_os_string()),
+            ItemData::Directory {
+                paths,
+                staged: false,
+                ..
+            } => stage_shared_paths(paths.clone()),
+            ItemData::UntrackedDirectory { paths, .. } => stage_shared_paths(paths.clone()),
+            ItemData::AllChanges(paths) | ItemData::ChangesDirectory { paths, .. } => {
+                stage_changes(paths.clone())
+            }
             ItemData::AllUnstaged(_) => stage_unstaged(),
             ItemData::AllUntracked(untracked) => stage_untracked(untracked.clone()),
+            ItemData::UntrackedLine { preview, .. } => {
+                stage_file(preview.file.path.clone().into_os_string())
+            }
             ItemData::Untracked(u) => stage_file(u.into()),
             ItemData::Delta { diff, file_i, .. } => {
                 let diff_header = &diff.file_diffs[*file_i].header;
@@ -46,61 +60,53 @@ impl OpTrait for Stage {
         true
     }
 
-    fn display(&self, _state: &State) -> String {
+    fn display(&self, _state: &CommandContext<'_>) -> String {
         "Stage".into()
     }
 }
 
-fn stage_unstaged() -> Action {
-    Rc::new(move |app: &mut App, term: &mut Term| {
-        let mut cmd = Command::new("git");
-        cmd.args(["add", "-u", "."]);
-
-        app.run_cmd(term, &[], cmd)
-    })
+fn stage_changes(paths: Rc<crate::repository::status::ChangePaths>) -> Action {
+    Action::StageChanges(paths)
 }
 
-fn stage_untracked(untracked: Vec<std::path::PathBuf>) -> Action {
-    Rc::new(move |app: &mut App, term: &mut Term| {
-        let mut cmd = Command::new("git");
-        cmd.arg("add");
-        cmd.args(untracked.clone());
+fn stage_shared_paths(paths: Rc<Vec<std::path::PathBuf>>) -> Action {
+    Action::Paths {
+        operation: PathOperation::Stage,
+        paths,
+    }
+}
 
-        app.run_cmd(term, &[], cmd)
+fn stage_unstaged() -> Action {
+    Action::Edit(EditRequest::StageTracked)
+}
+
+fn stage_untracked(paths: Vec<std::path::PathBuf>) -> Action {
+    Action::Edit(EditRequest::Paths {
+        operation: PathOperation::Stage,
+        paths,
     })
 }
 
 fn stage_file(file: OsString) -> Action {
-    Rc::new(move |app, term| {
-        let mut cmd = Command::new("git");
-        cmd.args(["add"]);
-        cmd.arg(&file);
-
-        app.run_cmd(term, &[], cmd)
-    })
+    Action::Edit(EditRequest::StageFile(file.into()))
 }
 
-fn stage_patch(diff: Rc<Diff>, file_i: usize, hunk_i: usize) -> Action {
-    Rc::new(move |app, term| {
-        let mut cmd = Command::new("git");
-        cmd.args(["apply", "--cached"]);
-        app.run_cmd(
-            term,
-            &diff.format_hunk_patch(file_i, hunk_i).into_bytes(),
-            cmd,
-        )
-    })
+fn stage_patch(diff: Rc<DiffPresentation>, file: usize, hunk: usize) -> Action {
+    Action::Patch {
+        source: diff,
+        selection: PatchSelection::Hunk { file, hunk },
+        operation: PatchOperation::Stage,
+    }
 }
 
-fn stage_line(diff: Rc<Diff>, file_i: usize, hunk_i: usize, line_i: usize) -> Action {
-    Rc::new(move |app, term| {
-        let mut cmd = Command::new("git");
-        cmd.args(["apply", "--cached", "--recount"]);
-
-        let input = diff
-            .format_line_patch(file_i, hunk_i, line_i..(line_i + 1), PatchMode::Normal)
-            .into_bytes();
-
-        app.run_cmd(term, &input, cmd)
-    })
+fn stage_line(diff: Rc<DiffPresentation>, file: usize, hunk: usize, line: usize) -> Action {
+    Action::Patch {
+        source: diff,
+        selection: PatchSelection::Lines {
+            file,
+            hunk,
+            lines: line..line + 1,
+        },
+        operation: PatchOperation::Stage,
+    }
 }

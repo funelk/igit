@@ -40,8 +40,10 @@ pub enum Error {
     Clipboard(arboard::Error),
     FindGitRev(git2::Error),
     NoEditorSet,
+    InvalidEditorCommand,
     GitStatus(git2::Error),
     CmdAlreadyRunning,
+    MutationRejected(String),
     StashWorkTreeEmpty,
     CouldntAwaitCmd(io::Error),
     NoRepoWorkdir,
@@ -135,7 +137,11 @@ impl Display for Error {
                 "No editor environment variable set ({})",
                 crate::ops::show::EDITOR_VARS.join(", ")
             )),
+            Error::InvalidEditorCommand => f.write_str(
+                "Invalid editor command: provide a nonempty executable and balanced quotes",
+            ),
             Error::GitStatus(e) => f.write_fmt(format_args!("Git status error: {e}")),
+            Error::MutationRejected(message) => f.write_str(message),
             Error::CmdAlreadyRunning => f.write_str("A command is already running"),
             Error::StashWorkTreeEmpty => f.write_str("Cannot stash: working tree is empty"),
             Error::CouldntAwaitCmd(e) => f.write_fmt(format_args!("Couldn't await command: {e}")),
@@ -155,7 +161,7 @@ impl Display for Error {
             }
             Error::OpenLogFile(e) => f.write_fmt(format_args!("Couldn't open log file: {e}")),
             Error::PromptAborted => f.write_str("Aborted"),
-            Error::NoMoreEvents => unimplemented!(),
+            Error::NoMoreEvents => f.write_str("Event input exhausted"),
             Error::CannotSpinoffCurrentBranch => f.write_str("Cannot spin-off current branch"),
             Error::SpinoffBranchExists(new_branch_name) => f.write_fmt(format_args!(
                 "Cannot spin-off {new_branch_name}. It already exists"

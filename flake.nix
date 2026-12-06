@@ -36,8 +36,8 @@
           deps-only = craneLib.buildDepsOnly ({ } // common-build-args);
 
           packages = {
-            default = packages.gitu;
-            gitu = craneLib.buildPackage (common-build-args // {
+            default = packages.igit;
+            igit = craneLib.buildPackage (common-build-args // {
               doCheck = false;
               buildInputs = with pkgs;
                 [ openssl pkg-config ] ++ pkgs.lib.optionals stdenv.isDarwin [

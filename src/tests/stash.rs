@@ -1,4 +1,4 @@
-use super::*;
+use super::{TestContext, commit, fs, function_name, keys, run};
 
 fn snapshot_with_files(snapshot_name: &str, mut ctx: TestContext, keys_input: &str) {
     let before = [
@@ -78,7 +78,25 @@ pub(crate) fn stash_working_tree_prompt() {
 
 #[test]
 pub(crate) fn stash_working_tree() {
-    snapshot!(setup(setup_clone!()), "zwtest<enter>");
+    let mut ctx = setup(setup_clone!());
+    let mut app = ctx.init_app();
+    ctx.update(&mut app, keys("zwtest<enter>"));
+    let repo = git2::Repository::open(&ctx.dir).unwrap();
+    let status = repo.status_file(std::path::Path::new("file-one")).unwrap();
+    assert!(status.contains(git2::Status::INDEX_NEW));
+    assert!(!ctx.dir.join("file-two").exists());
+    let log = repo.reflog("refs/stash").unwrap();
+    assert_eq!(log.len(), 1, "temporary recovery stash was not cleaned");
+    assert!(
+        log.get(0)
+            .unwrap()
+            .message()
+            .unwrap()
+            .unwrap()
+            .ends_with("test")
+    );
+    let output = ctx.redact_buffer();
+    assert!(output.contains("stash apply --quiet --index"));
 }
 
 #[test]

@@ -1,4 +1,4 @@
-use super::*;
+use super::run;
 
 #[test]
 fn fetch_menu_no_remote_or_upstream_set() {

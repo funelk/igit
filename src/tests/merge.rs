@@ -1,6 +1,6 @@
 use temp_env::with_var;
 
-use super::*;
+use super::{TestContext, commit, run};
 
 fn setup_branch(ctx: TestContext) -> TestContext {
     run(&ctx.dir, &["git", "checkout", "-b", "other-branch"]);

@@ -1,20 +1,13 @@
-use super::{Action, OpTrait, selected_rev};
+use super::{Action, OpTrait};
+use crate::ops::CommandContext;
+use crate::repository::revision::Revision;
 use crate::{
-    Res,
-    app::{App, PromptParams, State},
-    error::Error,
-    git::tree,
-    item_data::{ItemData, Rev},
-    menu::arg::{Arg, any_regex, positive_number},
-    screen,
-    term::Term,
+    ops::command::arg::{Arg, any_regex, positive_number},
+    view_model::document::item::ItemData,
 };
-use git2::Oid;
-use regex::Regex;
-use std::{rc::Rc, sync::Arc};
 
 /// Default for `-n`, like magit's default log buffer arguments.
-const DEFAULT_LIMIT: u32 = 256;
+pub(crate) const DEFAULT_LIMIT: u32 = 256;
 
 pub(crate) fn init_args() -> Vec<Arg> {
     vec![
@@ -25,48 +18,32 @@ pub(crate) fn init_args() -> Vec<Arg> {
             positive_number,
         ),
         Arg::new_arg("--grep", "Search messages", None, any_regex),
-        // Arg::new_str("-S", "Search occurrences"), // TODO: Implement search
     ]
 }
 
 pub(crate) struct LogCurrent;
 impl OpTrait for LogCurrent {
     fn get_action(&self, _target: &ItemData) -> Option<Action> {
-        Some(Rc::new(|app: &mut App, _term: &mut Term| {
-            goto_log_screen(app, Vec::new());
-            Ok(())
-        }))
+        Some(Action::ShowHistory {
+            scope: crate::repository::history::HistoryScope::Head,
+            graph: false,
+        })
     }
 
-    fn display(&self, _state: &State) -> String {
+    fn display(&self, _state: &CommandContext<'_>) -> String {
         "current".into()
     }
 }
 
 pub(crate) struct LogOther;
 impl OpTrait for LogOther {
-    fn get_action(&self, _target: &ItemData) -> Option<Action> {
-        Some(Rc::new(move |app: &mut App, term: &mut Term| {
-            let rev = app.prompt(
-                term,
-                &PromptParams {
-                    prompt: "Log rev",
-                    create_default_value: Box::new(|app| {
-                        selected_rev(app)
-                            .as_ref()
-                            .map(Rev::shorthand)
-                            .map(String::from)
-                    }),
-                    ..Default::default()
-                },
-            )?;
-
-            log_other(app, term, &rev)?;
-            Ok(())
-        }))
+    fn get_action(&self, target: &ItemData) -> Option<Action> {
+        Some(Action::PromptHistory(
+            target.rev().map(|rev| rev.shorthand().to_owned()),
+        ))
     }
 
-    fn display(&self, _state: &State) -> String {
+    fn display(&self, _state: &CommandContext<'_>) -> String {
         "other".into()
     }
 }
@@ -74,14 +51,13 @@ impl OpTrait for LogOther {
 pub(crate) struct LogLocalBranches;
 impl OpTrait for LogLocalBranches {
     fn get_action(&self, _target: &ItemData) -> Option<Action> {
-        Some(Rc::new(|app: &mut App, _term: &mut Term| {
-            let roots = tree::local_branch_roots(&app.state.repo);
-            goto_log_screen(app, roots);
-            Ok(())
-        }))
+        Some(Action::ShowHistory {
+            scope: crate::repository::history::HistoryScope::Local,
+            graph: false,
+        })
     }
 
-    fn display(&self, _state: &State) -> String {
+    fn display(&self, _state: &CommandContext<'_>) -> String {
         "local branches".into()
     }
 }
@@ -89,14 +65,13 @@ impl OpTrait for LogLocalBranches {
 pub(crate) struct LogAllBranches;
 impl OpTrait for LogAllBranches {
     fn get_action(&self, _target: &ItemData) -> Option<Action> {
-        Some(Rc::new(|app: &mut App, _term: &mut Term| {
-            let roots = tree::all_branch_roots(&app.state.repo);
-            goto_log_screen(app, roots);
-            Ok(())
-        }))
+        Some(Action::ShowHistory {
+            scope: crate::repository::history::HistoryScope::Branches,
+            graph: false,
+        })
     }
 
-    fn display(&self, _state: &State) -> String {
+    fn display(&self, _state: &CommandContext<'_>) -> String {
         "all branches".into()
     }
 }
@@ -104,58 +79,41 @@ impl OpTrait for LogAllBranches {
 pub(crate) struct LogAllRefs;
 impl OpTrait for LogAllRefs {
     fn get_action(&self, _target: &ItemData) -> Option<Action> {
-        Some(Rc::new(|app: &mut App, _term: &mut Term| {
-            let roots = tree::all_ref_roots(&app.state.repo);
-            goto_log_screen(app, roots);
-            Ok(())
-        }))
+        Some(Action::ShowHistory {
+            scope: crate::repository::history::HistoryScope::Refs,
+            graph: false,
+        })
     }
 
-    fn display(&self, _state: &State) -> String {
+    fn display(&self, _state: &CommandContext<'_>) -> String {
         "all refs".into()
     }
 }
 
-fn log_other(app: &mut App, _term: &mut Term, result: &str) -> Res<()> {
-    let oid_result = match app.state.repo.revparse_single(result) {
-        Ok(rev) => Ok(rev.id()),
-        Err(err) => Err(Error::FindGitRev(err)),
-    };
+pub(crate) struct Graph(pub bool);
+impl OpTrait for Graph {
+    fn get_action(&self, target: &ItemData) -> Option<Action> {
+        use crate::repository::history::HistoryScope;
+        let scope = if self.0 {
+            HistoryScope::Branches
+        } else {
+            match target.rev() {
+                Some(Revision::Ref(reference)) => {
+                    HistoryScope::Selected(reference.to_full_refname())
+                }
+                Some(Revision::Commit(oid)) => HistoryScope::Selected(oid),
+                _ => HistoryScope::Head,
+            }
+        };
+        Some(Action::ShowHistory { scope, graph: true })
+    }
 
-    let oid = oid_result?;
-
-    goto_log_screen(app, vec![oid]);
-    Ok(())
-}
-
-fn goto_log_screen(app: &mut App, revs: Vec<Oid>) {
-    app.state.screens.drain(1..);
-    let size = app.state.screens.last().unwrap().size;
-    let limit = *app
-        .state
-        .pending_menu
-        .as_ref()
-        .and_then(|m| m.args.get("-n"))
-        .and_then(|arg| arg.value_as::<u32>())
-        .unwrap_or(&DEFAULT_LIMIT);
-
-    let msg_regex_menu = app
-        .state
-        .pending_menu
-        .as_ref()
-        .and_then(|m| m.args.get("--grep"));
-
-    let msg_regex = msg_regex_menu.and_then(|arg| arg.value_as::<Regex>().cloned());
-
-    app.state.screens.push(
-        screen::log::create(
-            Arc::clone(&app.state.config),
-            Rc::clone(&app.state.repo),
-            size,
-            limit as usize,
-            revs,
-            msg_regex,
-        )
-        .expect("Couldn't create screen"),
-    );
+    fn display(&self, _: &CommandContext<'_>) -> String {
+        if self.0 {
+            "Graph all branches"
+        } else {
+            "Graph selected / HEAD"
+        }
+        .into()
+    }
 }

@@ -1,85 +1,51 @@
-## Installing Gitu
-### Using Cargo
-Run the command (recommended):
-```
-cargo install gitu --locked
-```
+# Installing iGit
 
-...or to install from git, run:
-```
-cargo install --git https://github.com/altsem/gitu.git --locked
-```
+The executable and Cargo package are named `igit`; the display name is iGit. Git must be available on PATH. The intended publishing repository is `funelk/igit`; these instructions do not assert that a release or package-manager listing already exists.
 
-### Arch Linux
-You can install the `gitu` package from the [official extra repository](https://archlinux.org/packages/extra/x86_64/gitu/):
+## From a checkout
 
-```
-pacman -S gitu
+```sh
+cargo install --path . --locked
+igit --version
+igit --help
 ```
 
-### Using Release binaries
-gitu is available on Github Releases and should be installed from there.
+Once the publishing repository contains this source, installation from Git is:
 
-The latest release is available
-[here](https://github.com/altsem/gitu/releases).
-
-Download the archive that is appropriate for your platform and extract the
-binary into your `$PATH`. A common valid path location is `/usr/local/bin`.
-
-### Using Mise
-
-You can use [mise-en-place](https://github.com/jdx/mise), a polyglot tool version manager to install and make available for all your projects the last version of gitu using a command like:
-
-```shell
-mise use -g gitu@latest
+```sh
+cargo install --git https://github.com/funelk/igit.git --locked
 ```
 
-### Using Nix flakes
-To build from `master` on flaked Nix platforms add this repo to your inputs:
+Use `cargo install igit --locked` only after confirming that the crates.io package is owned by this project and a release has been published. Name availability has not been established. Case changes such as `iGit` are not a reliable solution to registry/package-manager name conflicts.
 
-```nix
-inputs = {
-  nixpkgs.url = "nixpkgs/nixos-unstable";
-  gitu.url = "github:altsem/gitu";
-};
-```
+## Release archives
 
-Then wherever you install your packages (i.e., `home-manager`):
+After a maintainer publishes a reviewed release, download the archive for your target from [funelk/igit releases](https://github.com/funelk/igit/releases), verify its entry in SHA256SUMS, and put `igit` or `igit.exe` on PATH. Archives contain the executable at their root, plus README and license. Native builds also include shell completions.
 
-```nix
-{ inputs, pkgs, ... }: {
-  home.packages = [ inputs.gitu.packages.${pkgs.system}.default ];
-}
-```
+The release workflow prepares macOS arm64/x86_64, Windows x86_64 MSVC, and Linux x86_64 GNU/musl artifacts. CI configuration is not evidence that each target has been successfully released or tested. Linux GNU builds inherit the runner's libc compatibility requirements; musl builds require their own runtime smoke test.
 
-You can also use this repo's binary cache to avoid building gitu:
+## Package managers
 
-```nix
-nix.settings = {
-  extra-substituters = [ "https://gitu.cachix.org" ];
-  extra-trusted-public-keys =
-    [ "gitu.cachix.org-1:iUIaNys1l3W1LF/M8OXzaTl7N/OinGOlzdUJUSc+5eY=" ];
-}
-```
+The proposed initial Homebrew channel is an owned tap, such as `funelk/tap/igit`; that tap/formula has not been created by this change. Confirm formula-name and executable availability before publication. Do not assume the unqualified `brew install igit` refers to this project.
+
+WinGet's proposed package identifier is `funelk.iGit`, pending availability and publisher review. A future installer command would be `winget install --id funelk.iGit --exact`; it becomes valid only after the manifest is accepted. A dedicated Scoop bucket is another option for Windows portable archives.
+
+Upstream `pacman -S gitu`, `mise use gitu`, and the upstream Cachix cache do not install this fork. See [releasing](releasing.md) for publishing and validation steps.
 
 ## Shell completions
-Gitu can print a completion script for your shell to stdout via the
-`completion` subcommand. Supported shells are `bash`, `elvish`, `fish`,
-`powershell` and `zsh`.
 
-Bash:
-```shell
-gitu completion bash > ~/.local/share/bash-completion/completions/gitu
+Generate scripts without entering a repository:
+
+```sh
+igit completion bash > ~/.local/share/bash-completion/completions/igit
+igit completion zsh > ~/.zfunc/_igit
+igit completion fish > ~/.config/fish/completions/igit.fish
 ```
 
-Zsh (the target directory must be on your `$fpath`):
-```shell
-gitu completion zsh > ~/.zfunc/_gitu
-```
+Create destination directories first. The Zsh directory must be on `$fpath`. PowerShell and Elvish scripts are available through `igit completion powershell` and `igit completion elvish` respectively.
 
-Fish:
-```shell
-gitu completion fish > ~/.config/fish/completions/gitu.fish
-```
+## Nix
 
+The local flake exports `packages.<system>.igit` and `packages.<system>.default`. Build with `nix build .#igit`. For another flake, use `igit.url = "github:funelk/igit"` once the repository is available, then select `inputs.igit.packages.${pkgs.system}.default`.
 
+No fork-owned binary cache is assumed. The Cachix workflow is manual and requires an explicitly owned cache name and credential.

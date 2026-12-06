@@ -1,0 +1,25 @@
+---
+source: src/tests/stage.rs
+expression: ctx.redact_buffer()
+---
+ On branch main                                                                 |
+ Your branch is ahead of 'origin/main' by 1 commit(s).                          |
+                                                                                |
+ Unstaged changes (1)                                                           |
+ modified   firstfile                                                           |
+▌@@ -1 +1,2 @@                                                                  |
+▌-testtest                                                                      |
+▌+weehooo                                                                       |
+▌+blrergh                                                                       |
+                                                                                |
+ Staged changes (1)                                                             |
+ modified   firstfile                                                           |
+ @@ -1,2 +1 @@                                                                  |
+ -testing                                                                       |
+  testtest                                                                      |
+                                                                                |
+ Recent commits                                                                 |
+ 223428c main add firstfile                                      Author Name __ |
+────────────────────────────────────────────────────────────────────────────────|
+$ git apply --cached --recount                                                  |
+styles_hash: 761ebd2bd4a7fdf9

@@ -1,4 +1,4 @@
-use crate::menu::arg::{self, Arg};
+use crate::ops::command::arg::{self, Arg};
 
 #[test]
 fn flag_operations() {

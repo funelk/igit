@@ -1,0 +1,26 @@
+---
+source: src/tests/stage.rs
+assertion_line: 82
+expression: ctx.redact_buffer()
+---
+ On branch main                                                                 |
+ Your branch is up to date with 'origin/main'.                                  |
+                                                                                |
+▌Staged changes (1)                                                             |
+▌added      file with space.txt                                                 |
+                                                                                |
+ Recent commits                                                                 |
+ b66a0bf main origin/main add initial-file                       Author Name __ |
+                                                                                |
+                                                                                |
+                                                                                |
+                                                                                |
+                                                                                |
+                                                                                |
+                                                                                |
+                                                                                |
+                                                                                |
+                                                                                |
+────────────────────────────────────────────────────────────────────────────────|
+$ git --literal-pathspecs add --pathspec-from-file=- --pathspec-file-nul        |
+styles_hash: 444093c76e563c24

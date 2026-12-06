@@ -1,0 +1,26 @@
+---
+source: src/tests/branch.rs
+assertion_line: 123
+expression: ctx.redact_buffer()
+---
+▌On branch new                                                                  |
+                                                                                |
+ Recent commits                                                                 |
+ c84f226 new add first commit                                    Author Name __ |
+ b66a0bf main origin/main add initial-file                       Author Name __ |
+                                                                                |
+                                                                                |
+                                                                                |
+                                                                                |
+                                                                                |
+────────────────────────────────────────────────────────────────────────────────|
+$ git checkout -b new → git update-ref -m "reset: moving to                     |
+b66a0bf82020d6a386e94d0fceedec1f817d20c7" refs/heads/main                       |
+b66a0bf82020d6a386e94d0fceedec1f817d20c7                                        |
+c84f226dab7d780b68b239ff1f578babd0648789                                        |
+[1] git checkout -b new: exit status: 0                                         |
+[2] git update-ref -m "reset: moving to b66a0bf82020d6a386e94d0fceedec1f817d20c7|
+" refs/heads/main b66a0bf82020d6a386e94d0fceedec1f817d20c7                      |
+c84f226dab7d780b68b239ff1f578babd0648789: exit status: 0                        |
+Switched to a new branch 'new'                                                  |
+styles_hash: 2967653f9fafecfa

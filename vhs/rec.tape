@@ -11,7 +11,7 @@ Enter
 Show
 
 Sleep 500ms
-Type "gitu"
+Type "igit"
 Sleep 500ms
 Enter
 Type "j"

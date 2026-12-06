@@ -1,0 +1,26 @@
+---
+source: src/tests/commit.rs
+assertion_line: 43
+expression: ctx.redact_buffer()
+---
+                                                                                |
+ Unstaged changes (1)                                                           |
+ modified   instant_fixup.txt                                                   |
+ @@ -1 +1 @@                                                                    |
+ -fixed                                                                         |
+ +unstaged                                                                      |
+                                                                                |
+ Recent commits                                                                 |
+ bada738 main empty commit                                       Author Name __ |
+────────────────────────────────────────────────────────────────────────────────|
+$ git commit --fixup efc77f3bea683ce4ea27f2e9d7d1bdf04c91a57f → git rebase -i -q|
+ --autostash --keep-empty --autosquash efc77f3bea683ce4ea27f2e9d7d1bdf04c91a57f^|
+[1] git commit --fixup efc77f3bea683ce4ea27f2e9d7d1bdf04c91a57f: exit status: 0 |
+[2] git rebase -i -q --autostash --keep-empty --autosquash                      |
+efc77f3bea683ce4ea27f2e9d7d1bdf04c91a57f^: exit status: 0                       |
+Applied autostash.                                                              |
+[main bec1be7] fixup! modify instant_fixup.txt                                  |
+ Author: Author Name <author@email.com>                                         |
+ 1 file changed, 1 insertion(+), 1 deletion(-)                                  |
+Created autostash: d682ced                                                      |
+styles_hash: 83d42390c4385836

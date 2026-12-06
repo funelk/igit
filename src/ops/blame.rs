@@ -1,11 +1,11 @@
 use super::OpTrait;
-use crate::{Action, app::State, error::Error, item_data::ItemData, screen};
-use std::{rc::Rc, sync::Arc};
+use crate::{Action, ops::CommandContext, view_model::document::item::ItemData};
 
 pub(crate) struct Blame;
 impl OpTrait for Blame {
     fn get_action(&self, target: &ItemData) -> Option<Action> {
         match target {
+            ItemData::LazyFile { key, .. } => open_blame(key.path.to_str()?.to_owned(), None, None),
             ItemData::Delta {
                 diff,
                 file_i,
@@ -37,6 +37,7 @@ impl OpTrait for Blame {
                 hunk_i,
                 line_i,
                 line_range,
+                ..
             } => {
                 let hunk_content = diff.hunk_content(*file_i, *hunk_i);
                 let line_content = &hunk_content[line_range.clone()];
@@ -77,7 +78,7 @@ impl OpTrait for Blame {
         true
     }
 
-    fn display(&self, _state: &State) -> String {
+    fn display(&self, _state: &CommandContext<'_>) -> String {
         "Blame".into()
     }
 }
@@ -87,18 +88,9 @@ fn open_blame(
     commit: Option<String>,
     target_line: Option<u32>,
 ) -> Option<Action> {
-    Some(Rc::new(move |app, term| {
-        app.state.screens.push(
-            screen::blame::create(
-                Arc::clone(&app.state.config),
-                Rc::clone(&app.state.repo),
-                term.size().map_err(Error::Term)?,
-                file_path.clone(),
-                commit.clone(),
-                target_line,
-            )
-            .expect("Couldn't create blame screen"),
-        );
-        Ok(())
-    }))
+    Some(Action::ShowBlame {
+        path: file_path,
+        revision: commit,
+        target: target_line,
+    })
 }

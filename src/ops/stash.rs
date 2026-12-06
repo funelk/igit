@@ -1,15 +1,10 @@
 use super::{Action, OpTrait};
 use crate::{
-    Res,
-    app::{App, PromptParams, State},
-    error::Error,
-    item_data::ItemData,
-    menu::arg::Arg,
-    term::Term,
+    ops::CommandContext,
+    ops::command::{Menu, arg::Arg},
+    view_model::document::item::ItemData,
 };
-use git2::{Repository, Status, StatusOptions};
-use std::{process::Command, rc::Rc};
-
+use std::process::Command;
 pub(crate) fn init_args() -> Vec<Arg> {
     vec![
         Arg::new_flag("--include-untracked", "Also save untracked files", true),
@@ -19,300 +14,134 @@ pub(crate) fn init_args() -> Vec<Arg> {
 
 pub(crate) struct Stash;
 impl OpTrait for Stash {
-    fn get_action(&self, _target: &ItemData) -> Option<Action> {
-        Some(Rc::new(move |app: &mut App, term: &mut Term| {
-            let message = app.prompt(
-                term,
-                &PromptParams {
-                    prompt: "Stash message",
-                    ..Default::default()
-                },
-            )?;
-
-            stash_push(app, term, &message)?;
-            Ok(())
+    fn get_action(&self, _: &ItemData) -> Option<Action> {
+        Some(Action::prompt("Stash message", None, |message| {
+            Action::background(Some(Menu::Stash), move |args| {
+                let mut cmd = Command::new("git");
+                cmd.args(["stash", "push"]).args(args);
+                if !message.is_empty() {
+                    cmd.args(["--message", &message]);
+                }
+                cmd
+            })
         }))
     }
 
-    fn display(&self, _state: &State) -> String {
+    fn display(&self, _: &CommandContext<'_>) -> String {
         "both".into()
     }
 }
 
-fn stash_push(app: &mut App, term: &mut Term, input: &str) -> Res<()> {
-    let mut cmd = Command::new("git");
-    cmd.args(["stash", "push"]);
-    cmd.args(app.state.pending_menu.as_ref().unwrap().args());
-    if !input.is_empty() {
-        cmd.args(["--message", input]);
-    }
-
-    app.run_cmd(term, &[], cmd)?;
-    Ok(())
-}
-
 pub(crate) struct StashIndex;
 impl OpTrait for StashIndex {
-    fn get_action(&self, _target: &ItemData) -> Option<Action> {
-        Some(Rc::new(move |app: &mut App, term: &mut Term| {
-            let message = app.prompt(
-                term,
-                &PromptParams {
-                    prompt: "Stash message",
-                    ..Default::default()
-                },
-            )?;
-
-            stash_push_index(app, term, &message)?;
-            Ok(())
+    fn get_action(&self, _: &ItemData) -> Option<Action> {
+        Some(Action::prompt("Stash message", None, |message| {
+            Action::background(None, move |args| {
+                let mut cmd = Command::new("git");
+                cmd.args(["stash", "push", "--staged"]).args(args);
+                if !message.is_empty() {
+                    cmd.args(["--message", &message]);
+                }
+                cmd
+            })
         }))
     }
 
-    fn display(&self, _state: &State) -> String {
+    fn display(&self, _: &CommandContext<'_>) -> String {
         "index".into()
     }
 }
 
-fn stash_push_index(app: &mut App, term: &mut Term, input: &str) -> Res<()> {
-    let mut cmd = Command::new("git");
-    // --all / --unclude-untracked are not allowed together with --staged
-    cmd.args(["stash", "push", "--staged"]);
-    if !input.is_empty() {
-        cmd.args(["--message", input]);
-    }
-
-    app.run_cmd(term, &[], cmd)?;
-    Ok(())
-}
-
-pub(crate) struct StashWorktree;
-impl OpTrait for StashWorktree {
-    fn get_action(&self, _target: &ItemData) -> Option<Action> {
-        Some(Rc::new(|app: &mut App, term: &mut Term| -> Res<()> {
-            if is_working_tree_empty(&app.state.repo)? {
-                return Err(Error::StashWorkTreeEmpty);
-            }
-
-            let message = app.prompt(
-                term,
-                &PromptParams {
-                    prompt: "Stash message",
-                    ..Default::default()
-                },
-            )?;
-
-            stash_worktree(app, term, &message)?;
-            Ok(())
-        }))
-    }
-
-    fn display(&self, _state: &State) -> String {
-        "worktree".into()
-    }
-}
-
-fn is_working_tree_empty(repo: &Repository) -> Res<bool> {
-    let statuses = repo
-        .statuses(Some(
-            StatusOptions::new()
-                .include_untracked(true)
-                .include_ignored(false),
-        ))
-        .unwrap();
-
-    let is_working_tree_not_empty = statuses.iter().any(|e| {
-        e.status().intersects(
-            Status::WT_NEW
-                | Status::WT_MODIFIED
-                | Status::WT_DELETED
-                | Status::WT_RENAMED
-                | Status::WT_TYPECHANGE,
-        )
-    });
-
-    Ok(!is_working_tree_not_empty)
-}
-
-fn stash_worktree(app: &mut App, term: &mut Term, input: &str) -> Res<()> {
-    let need_to_stash_index = is_something_staged(&app.state.repo)?;
-
-    let mut cmd = Command::new("git");
-    cmd.args(["stash", "push"]);
-    cmd.args(app.state.pending_menu.as_ref().unwrap().args());
-
-    if need_to_stash_index {
-        let mut cmd = Command::new("git");
-        cmd.args(["stash", "push", "--staged"]);
-        app.run_cmd(term, &[], cmd)?;
-    }
-
-    if !input.is_empty() {
-        cmd.args(["--message", input]);
-    }
-    app.run_cmd(term, &[], cmd)?;
-
-    if need_to_stash_index {
-        let mut cmd = Command::new("git");
-        cmd.args(["stash", "pop", "-q", "1"]);
-        app.run_cmd(term, &[], cmd)?;
-    }
-
-    Ok(())
-}
-
-fn is_something_staged(repo: &Repository) -> Res<bool> {
-    let statuses = repo
-        .statuses(Some(
-            StatusOptions::new()
-                .include_untracked(true)
-                .include_ignored(false),
-        ))
-        .unwrap();
-
-    Ok(statuses.iter().any(|e| {
-        e.status().intersects(
-            Status::INDEX_NEW
-                | Status::INDEX_MODIFIED
-                | Status::INDEX_DELETED
-                | Status::INDEX_RENAMED
-                | Status::INDEX_TYPECHANGE,
-        )
-    }))
-}
-
 pub(crate) struct StashKeepIndex;
 impl OpTrait for StashKeepIndex {
-    fn get_action(&self, _target: &ItemData) -> Option<Action> {
-        Some(Rc::new(move |app: &mut App, term: &mut Term| {
-            let message = app.prompt(
-                term,
-                &PromptParams {
-                    prompt: "Stash message",
-                    ..Default::default()
-                },
-            )?;
-
-            stash_push_keep_index(app, term, &message)?;
-            Ok(())
+    fn get_action(&self, _: &ItemData) -> Option<Action> {
+        Some(Action::prompt("Stash message", None, |message| {
+            Action::background(Some(Menu::Stash), move |args| {
+                let mut cmd = Command::new("git");
+                cmd.args(["stash", "push", "--keep-index"]).args(args);
+                if !message.is_empty() {
+                    cmd.args(["--message", &message]);
+                }
+                cmd
+            })
         }))
     }
 
-    fn display(&self, _state: &State) -> String {
+    fn display(&self, _: &CommandContext<'_>) -> String {
         "keeping index".into()
     }
 }
 
-fn stash_push_keep_index(app: &mut App, term: &mut Term, input: &str) -> Res<()> {
-    let mut cmd = Command::new("git");
-    cmd.args(["stash", "push", "--keep-index"]);
-    cmd.args(app.state.pending_menu.as_ref().unwrap().args());
-    if !input.is_empty() {
-        cmd.args(["--message", input]);
+pub(crate) struct StashWorktree;
+impl OpTrait for StashWorktree {
+    fn get_action(&self, _: &ItemData) -> Option<Action> {
+        Some(Action::StashWorktree)
     }
 
-    app.run_cmd(term, &[], cmd)?;
-    Ok(())
+    fn display(&self, _: &CommandContext<'_>) -> String {
+        "worktree".into()
+    }
 }
 
 pub(crate) struct StashPop;
 impl OpTrait for StashPop {
-    fn get_action(&self, _target: &ItemData) -> Option<Action> {
-        Some(Rc::new(move |app: &mut App, term: &mut Term| {
-            let input = app.prompt(
-                term,
-                &PromptParams {
-                    prompt: "Pop stash",
-                    create_default_value: Box::new(selected_stash),
-                    ..Default::default()
-                },
-            )?;
-
-            stash_pop(app, term, &input)?;
-            Ok(())
+    fn get_action(&self, target: &ItemData) -> Option<Action> {
+        let default = match target {
+            ItemData::Stash { id, .. } => id.to_string(),
+            _ => "0".into(),
+        };
+        Some(Action::prompt("Pop stash", Some(default), |value| {
+            Action::background(None, move |_| {
+                let mut cmd = Command::new("git");
+                cmd.args(["stash", "pop", "-q"]).arg(value);
+                cmd
+            })
         }))
     }
 
-    fn display(&self, _state: &State) -> String {
+    fn display(&self, _: &CommandContext<'_>) -> String {
         "pop".into()
     }
 }
 
-fn stash_pop(app: &mut App, term: &mut Term, input: &str) -> Res<()> {
-    let mut cmd = Command::new("git");
-    cmd.args(["stash", "pop", "-q"]);
-    cmd.arg(input);
-
-    app.run_cmd(term, &[], cmd)?;
-    Ok(())
-}
-
 pub(crate) struct StashApply;
 impl OpTrait for StashApply {
-    fn get_action(&self, _target: &ItemData) -> Option<Action> {
-        Some(Rc::new(move |app: &mut App, term: &mut Term| {
-            let input = app.prompt(
-                term,
-                &PromptParams {
-                    prompt: "Apply stash",
-                    create_default_value: Box::new(selected_stash),
-                    ..Default::default()
-                },
-            )?;
-
-            stash_apply(app, term, &input)?;
-            Ok(())
+    fn get_action(&self, target: &ItemData) -> Option<Action> {
+        let default = match target {
+            ItemData::Stash { id, .. } => id.to_string(),
+            _ => "0".into(),
+        };
+        Some(Action::prompt("Apply stash", Some(default), |value| {
+            Action::background(None, move |_| {
+                let mut cmd = Command::new("git");
+                cmd.args(["stash", "apply", "-q"]).arg(value);
+                cmd
+            })
         }))
     }
 
-    fn display(&self, _state: &State) -> String {
+    fn display(&self, _: &CommandContext<'_>) -> String {
         "apply".into()
     }
 }
 
-fn stash_apply(app: &mut App, term: &mut Term, input: &str) -> Res<()> {
-    let mut cmd = Command::new("git");
-    cmd.args(["stash", "apply", "-q"]);
-    cmd.arg(input);
-
-    app.run_cmd(term, &[], cmd)?;
-    Ok(())
-}
-
 pub(crate) struct StashDrop;
 impl OpTrait for StashDrop {
-    fn get_action(&self, _target: &ItemData) -> Option<Action> {
-        Some(Rc::new(move |app: &mut App, term: &mut Term| {
-            let input = app.prompt(
-                term,
-                &PromptParams {
-                    prompt: "Drop stash",
-                    create_default_value: Box::new(selected_stash),
-                    ..Default::default()
-                },
-            )?;
-
-            stash_drop(app, term, &input)?;
-            Ok(())
+    fn get_action(&self, target: &ItemData) -> Option<Action> {
+        let default = match target {
+            ItemData::Stash { id, .. } => id.to_string(),
+            _ => "0".into(),
+        };
+        Some(Action::prompt("Drop stash", Some(default), |value| {
+            Action::background(None, move |_| {
+                let mut cmd = Command::new("git");
+                cmd.args(["stash", "drop"]).arg(value);
+                cmd
+            })
         }))
     }
 
-    fn display(&self, _state: &State) -> String {
+    fn display(&self, _: &CommandContext<'_>) -> String {
         "drop".into()
-    }
-}
-
-fn stash_drop(app: &mut App, term: &mut Term, input: &str) -> Res<()> {
-    let mut cmd = Command::new("git");
-    cmd.args(["stash", "drop"]);
-    cmd.arg(input);
-
-    app.run_cmd(term, &[], cmd)?;
-    Ok(())
-}
-
-fn selected_stash(app: &App) -> Option<String> {
-    match app.screen().get_selected_item().data {
-        ItemData::Stash { id, .. } => Some(id.to_string()),
-        _ => Some("0".to_string()),
     }
 }

@@ -1,121 +1,73 @@
-use super::{OpTrait, selected_rev};
+use super::{Action, OpTrait};
 use crate::{
-    Action, Res,
-    app::{App, PromptParams, State},
-    item_data::{ItemData, Rev},
-    menu::arg::Arg,
-    term::Term,
+    ops::CommandContext,
+    ops::command::{Menu, arg::Arg},
+    view_model::document::item::ItemData,
 };
-use std::{process::Command, rc::Rc};
-
+use std::process::Command;
 pub(crate) fn init_args() -> Vec<Arg> {
     vec![]
 }
 
 pub(crate) struct ResetSoft;
 impl OpTrait for ResetSoft {
-    fn get_action(&self, _target: &ItemData) -> Option<Action> {
-        Some(Rc::new(move |app: &mut App, term: &mut Term| {
-            let rev = app.prompt(
-                term,
-                &PromptParams {
-                    prompt: "Soft reset to",
-                    create_default_value: Box::new(|app| {
-                        selected_rev(app)
-                            .as_ref()
-                            .map(Rev::shorthand)
-                            .map(String::from)
-                    }),
-                    ..Default::default()
-                },
-            )?;
-
-            reset_soft(app, term, &rev)?;
-            Ok(())
-        }))
+    fn get_action(&self, target: &ItemData) -> Option<Action> {
+        Some(Action::prompt(
+            "Soft reset to",
+            target.rev().map(|rev| rev.shorthand().to_owned()),
+            |value| {
+                Action::background(Some(Menu::Reset), move |args| {
+                    let mut cmd = Command::new("git");
+                    cmd.args(["reset", "--soft"]).args(args).arg(value);
+                    cmd
+                })
+            },
+        ))
     }
 
-    fn display(&self, _state: &State) -> String {
+    fn display(&self, _state: &CommandContext<'_>) -> String {
         "soft".into()
     }
 }
 
-fn reset_soft(app: &mut App, term: &mut Term, input: &str) -> Res<()> {
-    let mut cmd = Command::new("git");
-    cmd.args(["reset", "--soft"]);
-    cmd.args(app.state.pending_menu.as_ref().unwrap().args());
-    cmd.arg(input);
-    app.run_cmd(term, &[], cmd)
-}
-
 pub(crate) struct ResetMixed;
 impl OpTrait for ResetMixed {
-    fn get_action(&self, _target: &ItemData) -> Option<Action> {
-        Some(Rc::new(move |app: &mut App, term: &mut Term| {
-            let rev = app.prompt(
-                term,
-                &PromptParams {
-                    prompt: "Mixed reset to",
-                    create_default_value: Box::new(|app| {
-                        selected_rev(app)
-                            .as_ref()
-                            .map(Rev::shorthand)
-                            .map(String::from)
-                    }),
-                    ..Default::default()
-                },
-            )?;
-
-            reset_mixed(app, term, &rev)?;
-            Ok(())
-        }))
+    fn get_action(&self, target: &ItemData) -> Option<Action> {
+        Some(Action::prompt(
+            "Mixed reset to",
+            target.rev().map(|rev| rev.shorthand().to_owned()),
+            |value| {
+                Action::background(Some(Menu::Reset), move |args| {
+                    let mut cmd = Command::new("git");
+                    cmd.args(["reset", "--mixed"]).args(args).arg(value);
+                    cmd
+                })
+            },
+        ))
     }
 
-    fn display(&self, _state: &State) -> String {
+    fn display(&self, _state: &CommandContext<'_>) -> String {
         "mixed".into()
     }
 }
 
-fn reset_mixed(app: &mut App, term: &mut Term, input: &str) -> Res<()> {
-    let mut cmd = Command::new("git");
-    cmd.args(["reset", "--mixed"]);
-    cmd.args(app.state.pending_menu.as_ref().unwrap().args());
-    cmd.arg(input);
-    app.run_cmd(term, &[], cmd)
-}
-
 pub(crate) struct ResetHard;
 impl OpTrait for ResetHard {
-    fn get_action(&self, _target: &ItemData) -> Option<Action> {
-        Some(Rc::new(move |app: &mut App, term: &mut Term| {
-            let rev = app.prompt(
-                term,
-                &PromptParams {
-                    prompt: "Hard reset to",
-                    create_default_value: Box::new(|app| {
-                        selected_rev(app)
-                            .as_ref()
-                            .map(Rev::shorthand)
-                            .map(String::from)
-                    }),
-                    ..Default::default()
-                },
-            )?;
-
-            reset_hard(app, term, &rev)?;
-            Ok(())
-        }))
+    fn get_action(&self, target: &ItemData) -> Option<Action> {
+        Some(Action::prompt(
+            "Hard reset to",
+            target.rev().map(|rev| rev.shorthand().to_owned()),
+            |value| {
+                Action::background(Some(Menu::Reset), move |args| {
+                    let mut cmd = Command::new("git");
+                    cmd.args(["reset", "--hard"]).args(args).arg(value);
+                    cmd
+                })
+            },
+        ))
     }
 
-    fn display(&self, _state: &State) -> String {
+    fn display(&self, _state: &CommandContext<'_>) -> String {
         "hard".into()
     }
-}
-
-fn reset_hard(app: &mut App, term: &mut Term, input: &str) -> Res<()> {
-    let mut cmd = Command::new("git");
-    cmd.args(["reset", "--hard"]);
-    cmd.args(app.state.pending_menu.as_ref().unwrap().args());
-    cmd.arg(input);
-    app.run_cmd(term, &[], cmd)
 }

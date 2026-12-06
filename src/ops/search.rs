@@ -1,23 +1,14 @@
 use super::{Action, OpTrait};
-use crate::{
-    Res,
-    app::{App, PromptParams, State},
-    error::Error,
-    item_data::ItemData,
-    screen::SearchDirection,
-    term::Term,
-};
-use std::rc::Rc;
+use crate::ops::CommandContext;
+use crate::{view_model::document::item::ItemData, view_model::page::SearchDirection};
 
 pub(crate) struct Search;
 impl OpTrait for Search {
     fn get_action(&self, _target: &ItemData) -> Option<Action> {
-        Some(Rc::new(|app, term| {
-            prompt_search(app, term, SearchDirection::Forward)
-        }))
+        Some(Action::Search(SearchDirection::Forward))
     }
 
-    fn display(&self, _state: &State) -> String {
+    fn display(&self, _state: &CommandContext<'_>) -> String {
         "Search".into()
     }
 }
@@ -25,12 +16,10 @@ impl OpTrait for Search {
 pub(crate) struct SearchBackward;
 impl OpTrait for SearchBackward {
     fn get_action(&self, _target: &ItemData) -> Option<Action> {
-        Some(Rc::new(|app, term| {
-            prompt_search(app, term, SearchDirection::Backward)
-        }))
+        Some(Action::Search(SearchDirection::Backward))
     }
 
-    fn display(&self, _state: &State) -> String {
+    fn display(&self, _state: &CommandContext<'_>) -> String {
         "Search backward".into()
     }
 }
@@ -38,10 +27,10 @@ impl OpTrait for SearchBackward {
 pub(crate) struct SearchNext;
 impl OpTrait for SearchNext {
     fn get_action(&self, _target: &ItemData) -> Option<Action> {
-        Some(Rc::new(|app, _term| app.screen_mut().search_repeat(false)))
+        Some(Action::page(|page| page.search_repeat(false)))
     }
 
-    fn display(&self, _state: &State) -> String {
+    fn display(&self, _state: &CommandContext<'_>) -> String {
         "Next match".into()
     }
 }
@@ -49,38 +38,24 @@ impl OpTrait for SearchNext {
 pub(crate) struct SearchPrevious;
 impl OpTrait for SearchPrevious {
     fn get_action(&self, _target: &ItemData) -> Option<Action> {
-        Some(Rc::new(|app, _term| app.screen_mut().search_repeat(true)))
+        Some(Action::page(|page| page.search_repeat(true)))
     }
 
-    fn display(&self, _state: &State) -> String {
+    fn display(&self, _state: &CommandContext<'_>) -> String {
         "Previous match".into()
     }
 }
 
-fn prompt_search(app: &mut App, term: &mut Term, direction: SearchDirection) -> Res<()> {
-    let prompt = match direction {
-        SearchDirection::Forward => "Search",
-        SearchDirection::Backward => "Search backward",
-    };
+pub(crate) struct SearchClear;
+impl OpTrait for SearchClear {
+    fn get_action(&self, _target: &ItemData) -> Option<Action> {
+        Some(Action::page(|page| {
+            page.clear_search();
+            Ok(())
+        }))
+    }
 
-    let query = match app.prompt(
-        term,
-        &PromptParams {
-            prompt,
-            ..Default::default()
-        },
-    ) {
-        Ok(query) if query.is_empty() => {
-            app.screen_mut().clear_search();
-            return Ok(());
-        }
-        Ok(query) => query,
-        Err(Error::PromptAborted) => {
-            app.screen_mut().clear_search();
-            return Ok(());
-        }
-        Err(err) => return Err(err),
-    };
-
-    app.screen_mut().search(&query, direction)
+    fn display(&self, _state: &CommandContext<'_>) -> String {
+        "Cancel search".into()
+    }
 }

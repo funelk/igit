@@ -1,15 +1,10 @@
-use std::{process::Command, rc::Rc};
-
+use super::{Action, OpTrait};
 use crate::{
-    Res,
-    app::{App, PromptParams, State},
-    item_data::{ItemData, Rev},
-    menu::arg::Arg,
-    term::Term,
+    ops::CommandContext,
+    ops::command::{Menu, arg::Arg},
+    view_model::document::item::ItemData,
 };
-
-use super::{Action, OpTrait, selected_rev};
-
+use std::process::Command;
 pub(crate) fn init_args() -> Vec<Arg> {
     vec![
         // -m Replay merge relative to parent (--mainline=)
@@ -23,15 +18,14 @@ pub(crate) fn init_args() -> Vec<Arg> {
 pub(crate) struct RevertAbort;
 impl OpTrait for RevertAbort {
     fn get_action(&self, _target: &ItemData) -> Option<Action> {
-        Some(Rc::new(|app: &mut App, term: &mut Term| {
+        Some(Action::interactive(None, |_| {
             let mut cmd = Command::new("git");
             cmd.args(["revert", "--abort"]);
-            app.run_cmd_interactive(term, cmd)?;
-            Ok(())
+            cmd
         }))
     }
 
-    fn display(&self, _state: &State) -> String {
+    fn display(&self, _state: &CommandContext<'_>) -> String {
         "Abort".into()
     }
 }
@@ -39,51 +33,35 @@ impl OpTrait for RevertAbort {
 pub(crate) struct RevertContinue;
 impl OpTrait for RevertContinue {
     fn get_action(&self, _target: &ItemData) -> Option<Action> {
-        Some(Rc::new(|app: &mut App, term: &mut Term| {
+        Some(Action::interactive(None, |_| {
             let mut cmd = Command::new("git");
             cmd.args(["revert", "--continue"]);
-            app.run_cmd_interactive(term, cmd)?;
-            Ok(())
+            cmd
         }))
     }
 
-    fn display(&self, _state: &State) -> String {
+    fn display(&self, _state: &CommandContext<'_>) -> String {
         "Continue".into()
     }
 }
 
 pub(crate) struct RevertCommit;
 impl OpTrait for RevertCommit {
-    fn get_action(&self, _target: &ItemData) -> Option<Action> {
-        Some(Rc::new(move |app: &mut App, term: &mut Term| {
-            let commit = app.prompt(
-                term,
-                &PromptParams {
-                    prompt: "Revert commit",
-                    create_default_value: Box::new(|app| {
-                        selected_rev(app)
-                            .as_ref()
-                            .map(Rev::shorthand)
-                            .map(String::from)
-                    }),
-                    ..Default::default()
-                },
-            )?;
-
-            revert_commit(app, term, &commit)?;
-            Ok(())
-        }))
+    fn get_action(&self, target: &ItemData) -> Option<Action> {
+        Some(Action::prompt(
+            "Revert commit",
+            target.rev().map(|rev| rev.shorthand().to_owned()),
+            |value| {
+                Action::interactive(Some(Menu::Revert), move |args| {
+                    let mut cmd = Command::new("git");
+                    cmd.args(["revert"]).args(args).arg(value);
+                    cmd
+                })
+            },
+        ))
     }
 
-    fn display(&self, _state: &State) -> String {
+    fn display(&self, _state: &CommandContext<'_>) -> String {
         "Revert commit(s)".into()
     }
-}
-
-fn revert_commit(app: &mut App, term: &mut Term, input: &str) -> Res<()> {
-    let mut cmd = Command::new("git");
-    cmd.args(["revert"]);
-    cmd.args(app.state.pending_menu.as_ref().unwrap().args());
-    cmd.arg(input);
-    app.run_cmd_interactive(term, cmd)
 }

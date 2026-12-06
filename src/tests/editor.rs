@@ -1,6 +1,6 @@
-use super::*;
+use super::{HALF_PAGE_DOWN, TestContext, commit, fs, keys};
 
-fn setup_scroll(mut ctx: TestContext) -> (TestContext, crate::app::App) {
+fn setup_scroll(mut ctx: TestContext) -> (TestContext, crate::application::Application) {
     for file in ["file-1", "file-2", "file-3"] {
         commit(&ctx.dir, file, "");
         fs::write(

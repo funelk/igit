@@ -1,74 +1,71 @@
-name: build-artifact
+name: Build release artifacts
 on:
   workflow_call:
+    inputs:
+      release_tag:
+        required: true
+        type: string
   workflow_dispatch:
-
+    inputs:
+      release_tag:
+        description: Existing tag matching the Cargo package version
+        required: true
+        type: string
+permissions:
+  contents: read
 jobs:
   build-artifacts:
     runs-on: ${{ matrix.os }}
-    permissions:
-      contents: write
-    env:
-      BUILD_NAME: "gitu-${{ github.ref_name }}-${{ matrix.target }}"
     strategy:
+      fail-fast: false
       matrix:
-        build: [linux-x64, linux-x64-musl, windows-x64, macos-x64, macos-arm64]
         include:
-        - build: linux-x64
-          os: ubuntu-latest
-          target: x86_64-unknown-linux-gnu
-        - build: linux-x64-musl
-          os: ubuntu-latest
-          target: x86_64-unknown-linux-musl
-        - build: windows-x64
-          os: windows-latest
-          target: x86_64-pc-windows-msvc
-        - build: macos-x64
-          os: macos-15-intel
-          target: x86_64-apple-darwin
-        - build: macos-arm64
-          os: macos-latest
-          target: aarch64-apple-darwin
-
+          - os: ubuntu-latest
+            target: x86_64-unknown-linux-gnu
+          - os: ubuntu-latest
+            target: x86_64-unknown-linux-musl
+          - os: windows-latest
+            target: x86_64-pc-windows-msvc
+          - os: macos-15-intel
+            target: x86_64-apple-darwin
+          - os: macos-latest
+            target: aarch64-apple-darwin
     steps:
-    - name: Checkout repository
-      uses: actions/checkout@v6
-      with:
-        fetch-depth: 50
-
-    - name: Fetch tags
-      run: git fetch --tags --force
-
-    - name: Install cross
-      run: cargo install cross
-
-    - name: Cache
-      uses: actions/cache@v5.0.1
-      with:
-        path: |
-            ~/.cargo/bin
+      - uses: actions/checkout@v6
+        with:
+          ref: ${{ inputs.release_tag }}
+          fetch-depth: 0
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.14'
+      - name: Install target
+        run: rustup target add ${{ matrix.target }}
+      - uses: actions/cache@v5.0.1
+        with:
+          path: |
             ~/.cargo/registry
             ~/.cargo/git
             target
-        key: ${{ runner.os }}-${{ runner.arch }}-cargo-${{ hashFiles('**/Cargo.lock') }}
-
-    - name: Build release binary
-      run: cross build --verbose --release --locked --target ${{ matrix.target }}
-
-    - name: Bundle release
-      shell: bash
-      run: |
-        mkdir -p "$BUILD_NAME"
-        cp {README.md,LICENSE} "$BUILD_NAME/"
-        cp "target/${{ matrix.target }}/release/gitu" "$BUILD_NAME/"
-
-    - name: Run smoke test
-      shell: bash
-      run: |
-        "$BUILD_NAME/gitu" --version
-
-    - name: Upload asset
-      uses: actions/upload-artifact@v6
-      with:
-        name: ${{ env.BUILD_NAME }}
-        path: ${{ env.BUILD_NAME }}
+          key: release-${{ runner.os }}-${{ matrix.target }}-${{ hashFiles('Cargo.lock') }}
+      - name: Native tests
+        if: matrix.target != 'x86_64-unknown-linux-musl'
+        run: cargo test --locked --target ${{ matrix.target }} -- --test-threads=4
+      - name: Native release build
+        if: matrix.target != 'x86_64-unknown-linux-musl'
+        run: cargo build --release --locked --target ${{ matrix.target }}
+      - name: Cross build musl
+        if: matrix.target == 'x86_64-unknown-linux-musl'
+        run: |
+          cargo install cross --locked
+          cross build --release --locked --target ${{ matrix.target }}
+      - name: Package and checksum
+        env:
+          RELEASE_TAG: ${{ inputs.release_tag }}
+          TARGET: ${{ matrix.target }}
+        shell: bash
+        run: python scripts/package-release.py --tag "$RELEASE_TAG" --target "$TARGET" --out release-artifacts
+      - uses: actions/upload-artifact@v6
+        with:
+          name: igit-${{ matrix.target }}
+          path: release-artifacts/*
+          if-no-files-found: error

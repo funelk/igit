@@ -1,26 +1,41 @@
+mod frame_state;
+mod input;
+mod tui;
+pub(crate) use tui::Tui;
+pub mod term;
+pub(crate) use frame_state::FrameState;
 use std::borrow::Cow;
 use std::ops::Range;
 
-use crate::Res;
-use crate::app::State;
+use crate::Result;
+use crate::config::style::{Color, Modifier, Style};
 use crate::error::Error;
-use crate::screen;
-use crate::search;
-use crate::style::{Color, Modifier, Style};
-use crate::term::TermBackend;
-use crate::text_input::Status;
 use crate::ui::layout::{LayoutItem, Measure, Payload};
+use crate::ui::term::TermBackend;
+use crate::ui::text_run as search;
+use crate::view_model::TuiViewModel;
+use crate::view_model::text_input::Status;
 use itertools::Itertools;
 use layout::LayoutTree;
 use layout::opts;
 use unicode_segmentation::UnicodeSegmentation;
 use unicode_width::UnicodeWidthStr;
 
+mod blame;
 mod cmd_log;
+mod command_panel;
+pub(crate) mod document;
+pub(crate) mod footer_bar;
+pub(crate) mod help_panel;
+pub(crate) mod interaction_panel;
 pub(crate) mod item;
 pub(crate) mod layout;
-mod menu;
+mod panel_layout;
 pub mod picker;
+mod split;
+mod sticky_document;
+pub(crate) mod text_run;
+mod workflow_panel;
 
 const CARET: &str = "\u{2588}";
 const ELLIPSIS: &str = "…";
@@ -45,66 +60,242 @@ impl Measure for Span<'_> {
     }
 }
 
-pub(crate) fn ui(term: &mut TermBackend, state: &mut State) -> Res<()> {
-    let size = term.size().unwrap();
+pub(crate) struct FrameLayout {
+    size: (u16, u16),
+    footer_height: u16,
+    overlay_bottom: u16,
+    content_size: (u16, u16),
+    log_budget: usize,
+}
+
+/// Resolve geometry before Application projects commands for the resulting selection.
+pub(crate) fn prepare_viewport(
+    term: &TermBackend,
+    state: &mut TuiViewModel,
+) -> Result<FrameLayout> {
+    let size = term.size().map_err(Error::Term)?;
+    let footer_height = if state.config().general.status_bar {
+        size.1.min(1)
+    } else {
+        0
+    };
+    let overlay_bottom = size.1.saturating_sub(footer_height);
+    let content_size = (size.0, overlay_bottom);
+    let log_budget = (content_size.1 / 3).min(8) as usize;
+    let document_size = if state.config().general.legacy_ui {
+        content_size
+    } else {
+        // Use the same bounded layout for measurement and drawing. Sticky
+        // headings, scrolling and hit tests must see the actual document height.
+        let mut feedback = UiTree::new();
+        cmd_log::layout_compact_cmd_log(
+            &mut feedback,
+            state.current_cmd_log(),
+            state.config(),
+            size.0 as usize,
+            log_budget,
+        );
+        let measured = feedback.compute([content_size.0, content_size.1]);
+        let height = measured
+            .iter()
+            .filter(|item| matches!(item.data, Payload::Leaf(_)))
+            .map(|item| item.pos[1].saturating_add(item.size[1]))
+            .max()
+            .unwrap_or(0);
+        (content_size.0, content_size.1.saturating_sub(height))
+    };
+    if state.page().size() != document_size {
+        state.page_mut().resize(document_size.0, document_size.1)?;
+    }
+    Ok(FrameLayout {
+        size,
+        footer_height,
+        overlay_bottom,
+        content_size,
+        log_budget,
+    })
+}
+
+pub(crate) fn draw(
+    term: &mut TermBackend,
+    state: &mut TuiViewModel,
+    surface: &mut FrameState,
+    frame_layout: FrameLayout,
+) -> Result<()> {
+    let FrameLayout {
+        size,
+        footer_height,
+        overlay_bottom,
+        content_size,
+        log_budget,
+    } = frame_layout;
+    let actual_term = term;
+    let mut frame = TermBackend::Test {
+        buffer: crate::ui::term::FrameBuffer::new(size.0, size.1),
+        events: vec![],
+    };
+    let term = &mut frame;
+    let projected_document = state.page().sticky_header_budget() > 0;
     let mut layout = UiTree::new();
 
-    let mut screen_leaves = 0..0;
+    let mut page_leaves = 0..0;
 
     layout.col(opts(), |layout| {
         layout.col(opts().fill_xy(), |layout| {
-            let hide_cursor = state.picker.is_some();
+            let hide_cursor = state.picker().is_some();
             let start = layout.node_count();
-            screen::layout_screen(layout, state.screens.last().unwrap(), hide_cursor);
-            screen_leaves = start..layout.node_count();
+            // The projected painter draws this document once, after the log's
+            // reserved height is known. Keep only its flexible layout slot here.
+            if !projected_document {
+                document::layout_page(layout, state.page(), hide_cursor);
+            }
+            page_leaves = start..layout.node_count();
         });
 
         layout.col(opts(), |layout| {
-            menu::layout_menu(layout, state, size.0 as usize);
-            cmd_log::layout_cmd_log(
-                layout,
-                &state.current_cmd_log,
-                &state.config,
-                size.0 as usize,
-            );
-            layout_prompt(layout, state, size.0 as usize);
-            layout_picker(layout, state, size.0 as usize);
-            if !state.pending_keys.is_empty() {
-                let keys = &state
-                    .pending_keys
-                    .iter()
-                    .map(|(_, k)| k.to_string())
-                    .collect::<String>();
-
-                layout_span(layout, (("    ".to_string() + keys).into(), Style::new()));
+            if state.config().general.legacy_ui {
+                workflow_panel::layout_menu(layout, state, size.0 as usize);
+            }
+            if state.config().general.legacy_ui {
+                cmd_log::layout_cmd_log(
+                    layout,
+                    state.current_cmd_log(),
+                    state.config(),
+                    size.0 as usize,
+                );
+            } else {
+                // Feedback must leave the document usable even when Git emits
+                // a repository-wide file list. Full captured output stays in CmdLog.
+                cmd_log::layout_compact_cmd_log(
+                    layout,
+                    state.current_cmd_log(),
+                    state.config(),
+                    size.0 as usize,
+                    log_budget,
+                );
+            }
+            if state.config().general.legacy_ui {
+                layout_prompt(layout, state, size.0 as usize);
+                layout_picker(layout, state, size.0 as usize);
             }
         });
     });
 
     let highlight = Highlight {
-        matches: search_matches(&layout, state, screen_leaves),
-        style: Style::from(&state.config.style.search_match),
+        matches: search_matches(&layout, state, page_leaves.clone()),
+        style: Style::from(&state.config().style.search_match),
     };
 
-    let computed = layout.compute([size.0, size.1]);
+    let computed = layout.compute([content_size.0, content_size.1]);
 
     let mut items = computed.iter().collect::<Vec<_>>();
     items.sort_by_key(|item| [item.pos[1], item.pos[0]]);
 
+    let document_height = items
+        .iter()
+        .filter(|item| matches!(item.data, Payload::Leaf(_)) && !page_leaves.contains(&item.index))
+        .map(|item| item.pos[1])
+        .min()
+        .unwrap_or(content_size.1);
     print_spans(term, size, items, &highlight)?;
+    if projected_document {
+        sticky_document::render(term, state, (size.0, document_height))?;
+    } else if !state.config().general.legacy_ui
+        && state.page().wrap_lines
+        && state.page().wrap_supported()
+    {
+        paint_wrapped_document(term, state, (size.0, document_height))?;
+    }
 
-    term.flush().map_err(Error::Term)?;
-    state.screens.last_mut().unwrap().size = size;
+    if state.interaction_owner() == crate::view_model::interaction::InteractionOwner::Help {
+        help_panel::render(term, state, surface, size.0, overlay_bottom)?;
+    } else {
+        interaction_panel::render(term, state, surface, size.0, overlay_bottom)?;
+    }
+    footer_bar::render(
+        term,
+        state,
+        surface,
+        size.0,
+        (footer_height > 0).then_some(overlay_bottom),
+    )?;
+    let TermBackend::Test { buffer, .. } = frame else {
+        unreachable!()
+    };
+    surface.present(actual_term, buffer)?;
+    Ok(())
+}
 
+/// Compute logical lines before cropping, so a wrapped line taller than the
+/// viewport remains scrollable without allocating a giant terminal buffer.
+fn paint_wrapped_document(
+    term: &mut TermBackend,
+    state: &TuiViewModel,
+    size: (u16, u16),
+) -> Result<()> {
+    let page = state.page();
+    let mut layout = UiTree::new();
+    document::layout_page(&mut layout, page, false);
+    let highlight = Highlight {
+        matches: search_matches(&layout, state, 0..layout.node_count()),
+        style: Style::from(&state.config().style.search_match),
+    };
+    let computed = layout.compute([size.0, u16::MAX]);
+    let offset = page.wrapped_offset();
+    let mut items = computed
+        .iter()
+        .filter_map(|mut item| {
+            let start = (item.pos[1] as usize).max(offset);
+            let end = (item.pos[1] as usize + item.size[1] as usize).min(offset + size.1 as usize);
+            if start >= end {
+                return None;
+            }
+            item.pos[1] = (start - offset) as u16;
+            item.size[1] = (end - start) as u16;
+            Some(item)
+        })
+        .collect::<Vec<_>>();
+    items.sort_by_key(|item| [item.pos[1], item.pos[0]]);
+    print_spans(term, size, items, &highlight)?;
+    for row in page.continuation_rows(size.1 as usize) {
+        let bg = match term {
+            TermBackend::Test { buffer, .. } => Some(buffer.cells[row * buffer.width as usize].bg),
+            _ => None,
+        };
+        term.queue_move_cursor(0, row as u16)?;
+        term.queue_print(
+            "↪",
+            &Style {
+                fg: Some(Color::DarkGray),
+                bg,
+                add_modifier: Modifier::DIM,
+                ..Style::new()
+            },
+        )?;
+    }
+    for (row, glyph) in page.wrapped_block_gutters(size.1 as usize) {
+        let bg = match term {
+            TermBackend::Test { buffer, .. } => Some(buffer.cells[row * buffer.width as usize].bg),
+            _ => None,
+        };
+        term.queue_move_cursor(0, row as u16)?;
+        term.queue_print(
+            glyph,
+            &Style {
+                bg,
+                ..Style::from(&state.config().style.cursor)
+            },
+        )?;
+    }
     Ok(())
 }
 
 fn search_matches(
     layout: &UiTree,
-    state: &State,
-    screen_leaves: Range<usize>,
+    state: &TuiViewModel,
+    page_leaves: Range<usize>,
 ) -> Vec<(usize, Range<usize>)> {
-    let Some(matcher) = state.screens.last().unwrap().get_search_matcher() else {
+    let Some(matcher) = state.page().get_search_matcher() else {
         return vec![];
     };
 
@@ -116,7 +307,7 @@ fn search_matches(
 
         if !run
             .peek()
-            .is_some_and(|&(leaf, _)| screen_leaves.contains(&leaf))
+            .is_some_and(|&(leaf, _)| page_leaves.contains(&leaf))
         {
             continue;
         }
@@ -153,19 +344,19 @@ impl Highlight {
     }
 }
 
-fn layout_prompt<'a>(layout: &mut UiTree<'a>, state: &'a State, width: usize) {
-    let Some(ref prompt_data) = state.prompt.data else {
+fn layout_prompt<'a>(layout: &mut UiTree<'a>, state: &'a TuiViewModel, width: usize) {
+    let Some(ref prompt_data) = state.prompt().data else {
         return;
     };
 
-    let (symbol, symbol_color) = match state.prompt.state.status {
+    let (symbol, symbol_color) = match state.prompt().state.status {
         Status::Pending => ("?", Color::Cyan),
         Status::Aborted => ("✘", Color::Red),
         Status::Done => ("✔", Color::Green),
     };
 
-    let separator_style = Style::from(&state.config.style.separator);
-    let prompt_style = Style::from(&state.config.style.prompt);
+    let separator_style = Style::from(&state.config().style.separator);
+    let prompt_style = Style::from(&state.config().style.prompt);
 
     repeat_chars(layout, width, DASHES, separator_style);
     layout.row(opts(), |layout| {
@@ -185,7 +376,7 @@ fn layout_prompt<'a>(layout: &mut UiTree<'a>, state: &'a State, width: usize) {
             (prompt_data.prompt_text.as_ref().into(), prompt_style),
         );
         layout_span(layout, (" › ".into(), prompt_style));
-        let (before, at_cursor, after) = state.prompt.state.split_at_cursor();
+        let (before, at_cursor, after) = state.prompt().state.split_at_cursor();
         layout_span(layout, (before.into(), Style::new()));
         layout_cursor(layout, at_cursor);
         layout_span(layout, (after.into(), Style::new()));
@@ -211,9 +402,9 @@ pub(crate) fn layout_cursor<'a>(layout: &mut UiTree<'a>, at_cursor: &'a str) {
     }
 }
 
-fn layout_picker<'a>(layout: &mut UiTree<'a>, state: &'a State, width: usize) {
-    if let Some(ref picker_state) = state.picker {
-        picker::layout_picker(layout, picker_state, &state.config, width);
+fn layout_picker<'a>(layout: &mut UiTree<'a>, state: &'a TuiViewModel, width: usize) {
+    if let Some(picker_state) = state.picker() {
+        picker::layout_picker(layout, picker_state, state.config(), width);
     }
 }
 
@@ -224,7 +415,27 @@ pub(crate) fn layout_line<'a>(layout: &mut UiTree<'a>, content: Cow<'a, str>, st
     });
 }
 
-pub(crate) fn layout_span<'a>(layout: &mut UiTree<'a>, span: (Cow<'a, str>, Style)) {
+pub(crate) fn layout_span<'a>(layout: &mut UiTree<'a>, mut span: (Cow<'a, str>, Style)) {
+    // Repository text is data, never terminal control sequences. Keep original
+    // bytes in the model so display escaping cannot alter a patch or path.
+    if span
+        .0
+        .chars()
+        .any(|c| c.is_control() && !c.is_whitespace() && c != '\0')
+    {
+        span.0 = Cow::Owned(
+            span.0
+                .chars()
+                .flat_map(|c| {
+                    if c.is_control() && !c.is_whitespace() && c != '\0' {
+                        c.escape_default().collect::<Vec<_>>()
+                    } else {
+                        vec![c]
+                    }
+                })
+                .collect(),
+        );
+    }
     match span.0 {
         Cow::Borrowed(s) => {
             for word in words(s) {
@@ -376,7 +587,7 @@ fn blank_until(
     width: u16,
     bg: Style,
     bg_end: u16,
-) -> Res<()> {
+) -> Result<()> {
     let row_bg = |y| if y < bg_end { bg } else { Style::new() };
 
     while at[1] < to[1] {
@@ -390,7 +601,7 @@ fn blank_until(
     Ok(())
 }
 
-fn queue_blanks(term: &mut TermBackend, at: [u16; 2], width: u16, style: &Style) -> Res<()> {
+fn queue_blanks(term: &mut TermBackend, at: [u16; 2], width: u16, style: &Style) -> Result<()> {
     if width == 0 {
         return Ok(());
     }
@@ -409,8 +620,8 @@ fn queue_blanks(term: &mut TermBackend, at: [u16; 2], width: u16, style: &Style)
 
 #[cfg(test)]
 mod tests {
-    use super::*;
-    use crate::screen::matcher;
+    use super::{Style, UiTree, clip, layout_span, opts, search};
+    use crate::view_model::page::matcher;
 
     /// Lays `spans` out as one run and reads back what a search goes against.
     fn run_of(spans: &[&'static str]) -> (UiTree<'static>, search::RunText) {

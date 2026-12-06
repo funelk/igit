@@ -1,33 +1,47 @@
 use super::{Action, OpTrait};
-use crate::{app::State, error::Error, item_data::ItemData};
-use std::rc::Rc;
+use crate::{ops::CommandContext, view_model::document::item::ItemData};
 
 pub(crate) struct CopyHash;
 impl OpTrait for CopyHash {
     fn get_action(&self, target: &ItemData) -> Option<Action> {
-        match target {
-            ItemData::Commit { oid, .. } => copy_hash(oid.clone()),
-            _ => None,
-        }
+        let (text, label) = copy_text(target)?;
+        Some(Action::CopyText { text, label })
     }
+
     fn is_target_op(&self) -> bool {
         true
     }
 
-    fn display(&self, _state: &State) -> String {
-        "Copy hash".into()
+    fn display(&self, state: &CommandContext<'_>) -> String {
+        match state.selected {
+            ItemData::Reference {
+                kind: crate::repository::refs::Reference::Tag(_),
+                ..
+            } => "Copy tag",
+            ItemData::Reference { .. }
+            | ItemData::Header(crate::view_model::document::item::SectionHeader::OnBranch(_)) => {
+                "Copy branch"
+            }
+            _ => "Copy hash",
+        }
+        .into()
     }
 }
 
-fn copy_hash(r: String) -> Option<Action> {
-    Some(Rc::new(move |app, _term| {
-        match &mut app.state.clipboard {
-            Some(cb) => {
-                cb.set_text(r.clone()).map_err(Error::Clipboard)?;
-                app.display_info("Commit hash copied to clipboard");
-            }
-            None => app.display_error("Clipboard not available"),
+pub(crate) fn copy_text(target: &ItemData) -> Option<(String, &'static str)> {
+    match target {
+        ItemData::Commit { oid, .. } => Some((oid.clone(), "Commit hash")),
+        ItemData::Reference { kind, .. } => Some((
+            kind.shorthand().to_owned(),
+            if matches!(kind, crate::repository::refs::Reference::Tag(_)) {
+                "Tag name"
+            } else {
+                "Branch name"
+            },
+        )),
+        ItemData::Header(crate::view_model::document::item::SectionHeader::OnBranch(name)) => {
+            Some((name.clone(), "Branch name"))
         }
-        Ok(())
-    }))
+        _ => None,
+    }
 }

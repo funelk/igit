@@ -1,52 +1,36 @@
-## It's Gitu! - A Git porcelain *outside* of Emacs
-[![CI](https://github.com/altsem/gitu/actions/workflows/ci.yml/badge.svg)](https://github.com/altsem/gitu/actions/workflows/ci.yml)
-[![codecov](https://codecov.io/gh/altsem/gitu/graph/badge.svg?token=5YWPU7GWFW)](https://codecov.io/gh/altsem/gitu)
+# iGit
 
-A terminal user interface for Git. Inspired by Magit.
+A responsive terminal Git client, forked from [Gitu](https://github.com/altsem/gitu) and inspired by Magit. The product name is **iGit**; the Cargo package, Rust crate and executable are **igit**.
 
-<img style="width: 720px" src="vhs/rec.gif"/>
+iGit keeps an inline, foldable review layout and adds asynchronous repository reads, merged Changes, Tree/List views, syntax-highlighted Unified/Side-by-side diffs, block review, Refs and commit graphs. Queries and previews are bounded for interactivity; see the [architecture overview](docs/overview.md) for ownership, data flow and current limits.
 
-### Features
-Gitu aims to implement many of the core features of Magit over time.
-It should be familiar to any previous Magit users.\
-Here's a list of so-far supported features:
-- **Staging/Unstaging** _(file, hunk, line)_ 
-- **Showing** _(view commits / open EDITOR at line)_
-- **Branching** _(checkout, checkout new)_
-- **Committing** _(commit, amend, fixup)_
-- **Fetching**
-- **Logging** _(current, other)_
-- **Pulling / Pushing** _to/from configured upstream/pushDefault_
-- **Rebasing** _(elsewhere, abort, continue, autosquash, interactive)_
-- **Resetting** _(soft, mixed, hard)_
-- **Reverting** _(commit)_
-- **Stashing** _(save, pop, apply, drop)_
+```sh
+cargo install --path . --locked
+igit
+```
 
-### Keybinds
-Keybinds try mimic Magit, while staying Vim-like.
-A help-menu can be shown by pressing the `h` key, or by configuring `general.always_show_help.enabled = true`
+Git must be installed and available on PATH. The provisional publishing repository is [funelk/igit](https://github.com/funelk/igit). Registry and package-manager name availability and ownership must be checked separately; upstream Gitu packages are not this fork.
 
+- [Installation and shell completion](docs/installing.md)
+- [Architecture and UI overview](docs/overview.md)
+- [Release and packaging workflow](docs/releasing.md)
+- [Development tooling](docs/dev-tooling.md)
 
-<img style="width: 720px" src="vhs/help.png"/>
+## Interaction
 
-### Configuration
-The environment variables `VISUAL`, `EDITOR` or `GIT_EDITOR` (checked in this order) dictate which editor Gitu will open. This means that e. g. commit messages will be opened in the `GIT_EDITOR` by Git, but if the user wishes to do edits to the actual files in a different editor, `VISUAL` or `EDITOR` can be set accordingly.
+Use `v s` for Status, `v r` for Refs and `v g` for Graph. On supported file groups, `v t` selects Tree and `v l` selects List. `Tab` changes groups, left/right collapse or expand, and Space stages/unstages the selected supported target. `/` starts search; `n` and `N` repeat in opposite directions; Esc cancels search. Prefix panels and Help show effective bindings and available operations.
 
-Configuration is also loaded from:
-- Linux:   `~/.config/gitu/config.toml`
-- macOS:   `~/.config/gitu/config.toml`
-- Windows: `%USERPROFILE%\AppData\Roaming\gitu\config.toml`
+## Configuration
 
-, refer to the [default configuration](src/default_config.toml).
+Override the shipped [defaults](src/config/default_config.toml) in:
 
-### Installing Gitu
-Follow the install instructions: [Installing Gitu](docs/installing.md)\
-Or install from your package manager:
+- Linux/macOS: `~/.config/igit/config.toml` (subject to the platform/XDG configuration strategy).
+- Windows: `%APPDATA%\igit\config.toml`.
 
-[![Packaging status](https://repology.org/badge/vertical-allrepos/gitu.svg)](https://repology.org/project/gitu/versions)
+Configuration is read from `igit/config.toml` under the platform configuration directory. `--config` selects an explicit file. This unreleased project does not migrate earlier project names or keybinding schemas.
 
-Shell completions can be generated with `gitu completion <shell>`, see [Shell completions](docs/installing.md#shell-completions).
+File editing checks `IGIT_SHOW_EDITOR`, `VISUAL`, `EDITOR`, then `GIT_EDITOR`. Git controls its own commit-message editor. `igit --log` writes `igit.log`.
 
-### Contributing
-While a part of me do with issues/PRs could be closed a lot sooner to respect the work of contributors, I've also coded/tested/reviewed this myself on my spare time. And therefore it needs to stay interesting for myself and not become a chore. There are a few rough edges and missing features in Gitu, it'll never become a full magit-clone. While I'm not against opening up pull-requests, I just wanted to be clear on the expectations.
-You are always free to fork/extend this project to your heart's desire.
+## Attribution
+
+This project derives from [altsem/gitu](https://github.com/altsem/gitu). Original upstream history and changelog entries remain historical records. The [MIT license](LICENSE) is retained. Existing upstream distribution packages, cache credentials and release ownership are not inherited by this fork.

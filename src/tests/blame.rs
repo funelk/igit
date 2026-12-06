@@ -1,4 +1,4 @@
-use super::*;
+use super::{TestContext, commit};
 
 fn setup(ctx: TestContext) -> TestContext {
     commit(

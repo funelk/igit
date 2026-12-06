@@ -1,4 +1,4 @@
-use super::*;
+use super::{TestContext, commit, keys};
 
 fn setup(ctx: TestContext) -> TestContext {
     commit(&ctx.dir, "firstfile", "");
@@ -45,7 +45,7 @@ fn marked(ctx: TestContext, input: &str) -> Vec<String> {
 }
 
 #[test]
-fn every_match_on_screen_is_marked() {
+fn every_match_in_viewport_is_marked() {
     assert_eq!(
         vec!["file", "file", "file", "file"],
         marked(setup_clone!(), "/file<enter>")
@@ -130,7 +130,7 @@ fn a_search_cleared_by_an_empty_query_is_not_repeatable() {
 /// The commit menu draws the selected item as a row of its own, which is not
 /// what was searched and so is left unmarked.
 #[test]
-fn only_the_items_on_screen_are_marked() {
+fn only_the_items_in_viewport_are_marked() {
     assert_eq!(
         vec!["file", "file", "file", "file"],
         marked(setup_clone!(), "/file<enter>c")

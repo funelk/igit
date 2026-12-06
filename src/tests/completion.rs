@@ -5,7 +5,7 @@ use crate::cli::{Args, Commands, completions};
 
 #[test]
 fn completion_subcommand_parses() {
-    let args = Args::try_parse_from(["gitu", "completion", "fish"]).unwrap();
+    let args = Args::try_parse_from(["igit", "completion", "fish"]).unwrap();
     assert!(matches!(
         args.command,
         Some(Commands::Completion { shell: Shell::Fish })
@@ -14,7 +14,7 @@ fn completion_subcommand_parses() {
 
 #[test]
 fn completion_rejects_unknown_shell() {
-    assert!(Args::try_parse_from(["gitu", "completion", "not-a-shell"]).is_err());
+    assert!(Args::try_parse_from(["igit", "completion", "not-a-shell"]).is_err());
 }
 
 #[test]
@@ -35,7 +35,7 @@ fn generates_non_empty_script_for_every_shell() {
             "{shell} completion script should not be empty"
         );
         assert!(
-            script.contains("gitu"),
+            script.contains("igit"),
             "{shell} completion script should reference the binary name"
         );
     }

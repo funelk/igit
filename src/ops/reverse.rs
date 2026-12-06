@@ -1,30 +1,47 @@
 use super::OpTrait;
-use crate::{
-    Action,
-    app::{App, State},
-    git::diff::{Diff, PatchMode},
-    item_data::ItemData,
-    term::Term,
-};
-use std::{process::Command, rc::Rc};
+use crate::ops::CommandContext;
+use crate::repository::operations::{PatchOperation, PatchSelection};
+use crate::{Action, view_model::document::item::ItemData};
 
 pub(crate) struct Reverse;
 impl OpTrait for Reverse {
     fn get_action(&self, target: &ItemData) -> Option<Action> {
         let action = match target {
-            ItemData::Delta { diff, file_i, .. } => reverse_patch(diff.format_file_patch(*file_i)),
+            ItemData::LazyFile { key, .. } => {
+                super::load_file_action(key.clone(), super::Op::Reverse)
+            }
+            ItemData::Delta { diff, file_i, .. } => Action::Patch {
+                source: diff.clone(),
+                selection: PatchSelection::File(*file_i),
+                operation: PatchOperation::Reverse,
+            },
             ItemData::Hunk {
                 diff,
                 file_i,
                 hunk_i,
-            } => reverse_patch(diff.format_hunk_patch(*file_i, *hunk_i)),
+            } => Action::Patch {
+                source: diff.clone(),
+                selection: PatchSelection::Hunk {
+                    file: *file_i,
+                    hunk: *hunk_i,
+                },
+                operation: PatchOperation::Reverse,
+            },
             ItemData::HunkLine {
                 diff,
                 file_i,
                 hunk_i,
                 line_i,
                 ..
-            } => reverse_line(diff, *file_i, *hunk_i, *line_i),
+            } => Action::Patch {
+                source: diff.clone(),
+                selection: PatchSelection::Lines {
+                    file: *file_i,
+                    hunk: *hunk_i,
+                    lines: *line_i..*line_i + 1,
+                },
+                operation: PatchOperation::Reverse,
+            },
             _ => return None,
         };
 
@@ -35,29 +52,7 @@ impl OpTrait for Reverse {
         true
     }
 
-    fn display(&self, _state: &State) -> String {
+    fn display(&self, _state: &CommandContext<'_>) -> String {
         "Reverse".into()
     }
-}
-
-fn reverse_patch(patch: String) -> Action {
-    let patch = patch.into_bytes();
-
-    Rc::new(move |app: &mut App, term: &mut Term| {
-        let mut cmd = Command::new("git");
-        cmd.args(["apply", "--reverse"]);
-        app.run_cmd(term, &patch, cmd)
-    })
-}
-
-fn reverse_line(diff: &Rc<Diff>, file_i: usize, hunk_i: usize, line_i: usize) -> Action {
-    let patch = diff
-        .format_line_patch(file_i, hunk_i, line_i..(line_i + 1), PatchMode::Reverse)
-        .into_bytes();
-
-    Rc::new(move |app: &mut App, term: &mut Term| {
-        let mut cmd = Command::new("git");
-        cmd.args(["apply", "--reverse", "--recount"]);
-        app.run_cmd(term, &patch, cmd)
-    })
 }

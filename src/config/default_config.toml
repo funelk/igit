@@ -1,0 +1,345 @@
+# This file contains iGit's default configuration.
+# It is possible to override settings with an equivalent file at:
+# `~/.config/igit/config.toml`
+
+[general]
+always_show_help.enabled = false
+confirm_quit.enabled = false
+# Sets initially collapsed sections in the editor. e.g.:
+# collapsed_sections = ["changes", "status_graph", "branch_status"]
+collapsed_sections = []
+refresh_on_file_change.enabled = true
+stash_list_limit = 10
+recent_commits_limit = 10
+log_author_width = 15
+mouse_support = true
+status_bar = true
+case_insensitive_bindings = true
+# Load status and visible file diffs in cancellable background workers.
+background_loading = true
+# Preserve upstream presentation/key-menu behavior only when explicitly requested.
+legacy_ui = false
+mouse_scroll_lines = 3
+# Wrap lines that are wider than the screen. When disabled, they are cut off
+# at the right edge instead.
+wrap_lines = false
+# Old/New source coordinates in Unified review. Toggle per page with v d n.
+unified_line_numbers = true
+
+# When to prompt for discard confirmation. Options:
+# "line"  - always prompt even for individual lines (default),
+# "hunk"  - prompt for files and hunks,
+# "file"  - only prompt when discarding whole files,
+# "never" - never prompt when discarding.
+confirm_discard = "line"
+
+[style]
+# fg / bg can be either of:
+# - a hex value: "#707070"
+# - an ansi color name: "light blue"
+# - an ansi color index: "255"
+# - "reset" will set the terminal's default foreground / background color.
+
+# 'mods' can be any combination of (multiple values separated by '|'):
+# "BOLD|DIM|ITALIC|UNDERLINED|SLOW_BLINK|RAPID_BLINK|REVERSED|HIDDEN|CROSSED_OUT"
+
+# Example style config values:
+# section_header = { fg = "#808080" }
+# section_header = { bg = "light green", mods = "UNDERLINED|ITALIC" }
+
+separator = { mods = "DIM" }
+
+info_msg = { fg = "green", mods = "BOLD" }
+error_msg = { fg = "red", mods = "BOLD" }
+command = { fg = "cyan", mods = "BOLD" }
+
+menu.heading = { fg = "cyan", mods = "BOLD" }
+menu.key = { fg = "magenta" }
+menu.active_arg = { fg = "light red", mods = "BOLD" }
+menu.inactive_arg = {}
+
+prompt = { fg = "cyan", mods = "DIM" }
+
+section_header = { fg = "yellow" }
+# Compact pinned Commit identity surface.
+sticky_header = { bg = "#252735" }
+file_header = { fg = "cyan", mods = "BOLD" }
+hunk_header = { fg = "cyan" }
+block_header = { fg = "cyan" }
+active_block = { bg = "#24364c", mods = "BOLD" }
+file_status.modified = { fg = "yellow" }
+file_status.added = { fg = "green" }
+file_status.deleted = { fg = "red" }
+file_status.renamed = { fg = "light blue" }
+file_status.unmerged = { fg = "magenta", mods = "BOLD" }
+
+diff_highlight.line_old = { bg = "#301e26" }
+diff_highlight.line_new = { bg = "#1b3026" }
+diff_highlight.tag_old = { fg = "red", mods = "BOLD" }
+diff_highlight.tag_new = { fg = "green", mods = "BOLD" }
+diff_highlight.unchanged_old = {}
+diff_highlight.unchanged_new = {}
+diff_highlight.changed_old = { bg = "#512b36" }
+diff_highlight.changed_new = { bg = "#294739" }
+
+syntax_highlight.enabled = true
+syntax_highlight.attribute = { fg = "yellow" }
+syntax_highlight.comment = { fg = "gray" }
+syntax_highlight.boolean = { fg = "magenta" }
+syntax_highlight.constant_builtin = { fg = "light yellow" }
+syntax_highlight.constant = { fg = "light yellow" }
+syntax_highlight.constructor = { fg = "yellow" }
+syntax_highlight.embedded = {}
+syntax_highlight.function_builtin = { fg = "cyan" }
+syntax_highlight.function = { fg = "light blue" }
+syntax_highlight.keyword = { fg = "magenta" }
+syntax_highlight.number = { fg = "light yellow" }
+syntax_highlight.module = { fg = "cyan" }
+syntax_highlight.property = { fg = "cyan" }
+syntax_highlight.operator = {}
+syntax_highlight.punctuation_bracket = {}
+syntax_highlight.punctuation_delimiter = {}
+syntax_highlight.string_special = { fg = "yellow" }
+syntax_highlight.string = { fg = "yellow" }
+syntax_highlight.tag = { fg = "light blue" }
+syntax_highlight.type = { fg = "yellow" }
+syntax_highlight.type_builtin = { fg = "yellow" }
+syntax_highlight.variable_builtin = {}
+syntax_highlight.variable_parameter = {}
+
+picker.prompt = { fg = "cyan" }
+picker.info = { mods = "DIM" }
+picker.selection_line = { mods = "BOLD" }
+picker.matched = { fg = "yellow", mods = "BOLD" }
+
+search_match = { mods = "REVERSED" }
+
+cursor = { symbol = "▌", fg = "cyan" }
+selection_bar = { symbol = "▌", fg = "cyan" }
+selection_line = { mods = "BOLD" }
+# You may want to set `selection_area.bg` to a nice background color.
+# Looks horrible with regular terminal colors, so is therefore not set.
+selection_area = {}
+
+hash = { fg = "yellow" }
+branch = { fg = "cyan", mods = "BOLD" }
+remote = { fg = "cyan", mods = "BOLD" }
+tag = { fg = "yellow" }
+author = { fg = "magenta" }
+age = { mods = "DIM" }
+
+blame.metadata = { bg = "#252735" }
+blame.line_num = { mods = "DIM" }
+blame.code_line = {}
+
+[bindings]
+root.quit = ["q"]
+root.refresh = ["g+r"]
+root.refresh_all = ["g+a+r"]
+root.group_menu = ["g", "?+g"]
+root.toggle_section = ["v+enter"]
+root.next_group = ["tab", "g+n"]
+root.prev_group = ["backtab", "g+p"]
+root.collapse_node = ["left"]
+root.expand_node = ["right"]
+root.toggle_stage = ["space"]
+root.key_menu = ["?"]
+root.view_menu = ["v", "?+v"]
+root.collapse_all = ["v+a+c"]
+root.expand_all = ["v+a+e"]
+root.files_only = ["v+a+f"]
+root.group_files_only = ["v+f"]
+root.collapse_group = ["v+c"]
+root.expand_group = ["v+e"]
+root.toggle_tree = []
+root.tree_mode = ["v+t"]
+root.list_mode = ["v+l"]
+root.diff_hunks = ["v+h", "v+d+h"]
+root.diff_full = ["v+o", "v+d+f"]
+root.diff_unified = ["v+u", "v+d+u"]
+root.toggle_line_numbers = ["v+n", "v+d+n"]
+root.diff_side_by_side = ["v+p", "v+d+s"]
+root.diff_old_side = ["v+left", "v+d+left"]
+root.diff_new_side = ["v+right", "v+d+right"]
+root.toggle_wrap = ["v+w"]
+root.previous_block = ["["]
+root.next_block = ["]"]
+root.previous_file = ["v+["]
+root.next_file = ["v+]"]
+root.toggle_stage_hunk = []
+root.toggle_stage_block = ["?+z+s"]
+root.discard_hunk = []
+root.discard_block = ["?+z+d"]
+root.move_up = ["k", "up"]
+root.move_down = ["j", "down"]
+root.move_up_line = ["v+m+k"]
+root.move_down_line = ["v+m+j"]
+root.move_prev_section = ["v+m+p"]
+root.move_next_section = ["v+m+n"]
+root.move_parent_section = ["v+m+a"]
+root.half_page_up = ["v+m+u"]
+root.half_page_down = ["v+m+d"]
+root.move_top = ["home"]
+root.move_bottom = ["end"]
+root.focus_repository = ["g+0"]
+repository_menu.push_menu = ["p"]
+repository_menu.fetch_menu = ["f"]
+repository_menu.show_refs = ["b"]
+repository_menu.refresh_repository = ["r"]
+repository_menu.quit = ["q", "esc"]
+root.focus_group1 = ["g+1"]
+root.focus_group2 = ["g+2"]
+root.focus_group3 = ["g+3"]
+root.focus_group4 = ["g+4"]
+root.focus_group5 = ["g+5"]
+root.scroll_view_up = ["v+m+y"]
+root.scroll_view_down = ["v+m+e"]
+root.search = ["/", "?+/"]
+root.search_backward = []
+root.search_next = ["n"]
+root.search_previous = ["?+n"]
+root.show_refs = ["v+r"]
+root.show_status = ["v+s"]
+root.graph = ["v+g"]
+root.graph_all = ["v+a+g"]
+root.show = ["enter"]
+root.discard = ["d", "?+d"]
+root.stage = []
+root.unstage = ["u", "?+u"]
+root.apply = ["a"]
+root.reverse = ["?+k"]
+root.copy_hash = ["y"]
+root.blame = ["v+b"]
+
+picker.next = ["down", "tab"]
+picker.previous = ["up", "backtab"]
+picker.done = ["enter"]
+picker.cancel = ["esc"]
+
+root.help_menu = ["h", "?+?"]
+help_menu.quit = ["q", "h", "?", "esc"]
+
+root.branch_menu = ["b", "?+b"]
+branch_menu.checkout = ["b"]
+branch_menu.checkout_new_branch = ["c"]
+branch_menu.spinoff = ["s"]
+branch_menu.rename = ["m"]
+branch_menu.delete = ["d"]
+branch_menu.quit = ["q", "esc"]
+
+root.commit_menu = ["c", "?+c"]
+commit_menu.--all = ["-a"]
+commit_menu.--allow-empty = ["-e"]
+commit_menu.--verbose = ["-v"]
+commit_menu.--no-verify = ["-n"]
+commit_menu.--reset-author = ["-r"]
+commit_menu.--signoff = ["-s"]
+commit_menu.commit = ["c"]
+commit_menu.commit_amend = ["a"]
+commit_menu.commit_extend = ["e"]
+commit_menu.commit_fixup = ["f"]
+commit_menu.commit_instant_fixup = ["i"]
+commit_menu.quit = ["q", "esc"]
+
+root.fetch_menu = ["f", "?+f"]
+fetch_menu.--prune = ["-p"]
+fetch_menu.--tags = ["-t"]
+fetch_menu.fetch_branch = ["f"]
+fetch_menu.fetch_all = ["a"]
+fetch_menu.quit = ["q", "esc"]
+fetch_menu.fetch_elsewhere = ["e"]
+fetch_menu.fetch_push_remote = ["p"]
+fetch_menu.fetch_upstream = ["u"]
+
+root.log_menu = ["l", "?+l"]
+log_menu.log_current = ["l"]
+log_menu.log_local_branches = ["c"]
+log_menu.log_all_branches = ["b"]
+log_menu.log_all_refs = ["a"]
+log_menu.log_other = ["o"]
+log_menu.quit = ["q", "esc"]
+log_menu.-n = ["-n"]
+log_menu.--grep = ["-g"]
+
+root.merge_menu = ["m", "?+m"]
+merge_menu.--ff-only = ["-f"]
+merge_menu.--no-ff = ["-n"]
+merge_menu.merge_abort = ["a"]
+merge_menu.merge_continue = ["c"]
+merge_menu.merge = ["m"]
+merge_menu.quit = ["q", "<esc>"]
+
+root.pull_menu = ["?+i"]
+pull_menu.--rebase = ["-r"]
+pull_menu.pull_from_push_remote = ["p"]
+pull_menu.pull_from_upstream = ["u"]
+pull_menu.pull_from_elsewhere = ["e"]
+pull_menu.quit = ["q", "esc"]
+
+root.push_menu = ["p", "?+p"]
+push_menu.--force-with-lease = ["-f"]
+push_menu.--force = ["-x"]
+push_menu.--no-verify = ["-h"]
+push_menu.--dry-run = ["-n"]
+push_menu.push_branch = ["p"]
+push_menu.push_to_push_remote = ["r"]
+push_menu.push_to_upstream = ["u"]
+push_menu.push_to_elsewhere = ["e"]
+push_menu.quit = ["q", "esc"]
+
+root.rebase_menu = ["?+j"]
+rebase_menu.--keep-empty = ["-k"]
+rebase_menu.--preserve-merges = ["-p"]
+rebase_menu.--committer-date-is-author-date = ["-d"]
+rebase_menu.--autosquash = ["-a"]
+rebase_menu.--autostash = ["-t"]
+rebase_menu.--interactive = ["-i"]
+rebase_menu.--no-verify = ["-h"]
+rebase_menu.rebase_interactive = ["i"]
+rebase_menu.rebase_abort = ["a"]
+rebase_menu.rebase_continue = ["c"]
+rebase_menu.rebase_elsewhere = ["e"]
+rebase_menu.rebase_autosquash = ["f"]
+rebase_menu.quit = ["q", "esc"]
+
+root.remote_menu=["?+o"]
+remote_menu.add_remote=["a"]
+remote_menu.remove_remote=["d"]
+remote_menu.rename_remote=["r"]
+remote_menu.quit = ["q", "esc"]
+
+root.reset_menu = ["x", "?+x"]
+reset_menu.reset_soft = ["s"]
+reset_menu.reset_mixed = ["m"]
+reset_menu.reset_hard = ["h"]
+reset_menu.quit = ["q", "esc"]
+
+root.revert_menu = ["w", "?+w"]
+revert_menu.--edit = ["-e"]
+revert_menu.--no-edit = ["-n"]
+revert_menu.--signoff = ["-s"]
+revert_menu.revert_abort = ["a"]
+revert_menu.revert_continue = ["c"]
+revert_menu.revert_commit = ["v"]
+revert_menu.quit = ["q", "esc"]
+
+root.cherry_pick_menu = ["?+a"]
+cherry_pick_menu.--no-commit = ["-n"]
+cherry_pick_menu.--signoff = ["-s"]
+cherry_pick_menu.--edit = ["-e"]
+cherry_pick_menu.cherry_pick_abort = ["a"]
+cherry_pick_menu.cherry_pick_continue = ["c"]
+cherry_pick_menu.cherry_pick = ["p"]
+cherry_pick_menu.quit = ["q", "esc"]
+
+root.stash_menu = ["s", "?+s"]
+stash_menu.--all = ["-a"]
+stash_menu.--include-untracked = ["-u"]
+stash_menu.stash = ["z"]
+stash_menu.stash_index = ["i"]
+stash_menu.stash_worktree = ["w"]
+stash_menu.stash_keep_index = ["x"]
+stash_menu.stash_pop = ["p"]
+stash_menu.stash_apply = ["a"]
+stash_menu.stash_drop = ["d"]
+stash_menu.quit = ["q", "esc"]

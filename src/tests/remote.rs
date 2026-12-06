@@ -1,8 +1,13 @@
 use git2::{Buf, Error, Repository};
 
-use crate::{git::remote::*, repo_setup_clone, tests::helpers::RepoTestContext};
+use crate::{
+    repo_setup_clone,
+    repository::git::remote::{
+        get_push_remote, get_upstream, get_upstream_components, head_push_remote_cfg,
+    },
+};
 
-use super::*;
+use super::run;
 
 #[test]
 fn remote_menu() {
@@ -58,7 +63,7 @@ fn get_branch_remote_str(repo: &Repository) -> String {
 }
 
 #[test]
-fn set_push_remote_basic() {
+fn get_push_remote_tracks_config_updates() {
     let ctx = repo_setup_clone!();
     let repo = ctx.local_repo;
 
@@ -66,12 +71,12 @@ fn set_push_remote_basic() {
     assert_eq!(push_remote, None);
 
     let remote_name = get_branch_remote_str(&repo);
-    let remote = repo.find_remote(&remote_name).unwrap();
-    set_push_remote(&repo, Some(&remote)).unwrap();
+    let key = head_push_remote_cfg(&repo).unwrap();
+    repo.config().unwrap().set_str(&key, &remote_name).unwrap();
     let push_remote = get_push_remote(&repo).unwrap();
     assert_eq!(push_remote, Some(remote_name));
 
-    set_push_remote(&repo, None).unwrap();
+    repo.config().unwrap().remove(&key).unwrap();
     let push_remote = get_push_remote(&repo).unwrap();
     assert_eq!(push_remote, None);
 }

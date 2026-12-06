@@ -1,16 +1,9 @@
-use std::{process::Command, rc::Rc};
+use crate::ops::CommandContext;
+use std::process::Command;
 
-use crate::{
-    Res,
-    app::{App, State},
-    git,
-    item_data::ItemData,
-    menu::arg::Arg,
-    picker::{PickerParams, PickerState},
-    term::Term,
-};
+use crate::{ops::command::arg::Arg, view_model::document::item::ItemData};
 
-use super::{Action, OpTrait, selected_rev};
+use super::{Action, OpTrait};
 
 pub(crate) fn init_args() -> Vec<Arg> {
     vec![
@@ -23,15 +16,14 @@ pub(crate) fn init_args() -> Vec<Arg> {
 pub(crate) struct CherryPickAbort;
 impl OpTrait for CherryPickAbort {
     fn get_action(&self, _target: &ItemData) -> Option<Action> {
-        Some(Rc::new(|app: &mut App, term: &mut Term| {
+        Some(Action::interactive(None, |_| {
             let mut cmd = Command::new("git");
             cmd.args(["cherry-pick", "--abort"]);
-            app.run_cmd_interactive(term, cmd)?;
-            Ok(())
+            cmd
         }))
     }
 
-    fn display(&self, _state: &State) -> String {
+    fn display(&self, _state: &CommandContext<'_>) -> String {
         "Abort".into()
     }
 }
@@ -39,15 +31,14 @@ impl OpTrait for CherryPickAbort {
 pub(crate) struct CherryPickContinue;
 impl OpTrait for CherryPickContinue {
     fn get_action(&self, _target: &ItemData) -> Option<Action> {
-        Some(Rc::new(|app: &mut App, term: &mut Term| {
+        Some(Action::interactive(None, |_| {
             let mut cmd = Command::new("git");
             cmd.args(["cherry-pick", "--continue"]);
-            app.run_cmd_interactive(term, cmd)?;
-            Ok(())
+            cmd
         }))
     }
 
-    fn display(&self, _state: &State) -> String {
+    fn display(&self, _state: &CommandContext<'_>) -> String {
         "Continue".into()
     }
 }
@@ -55,35 +46,22 @@ impl OpTrait for CherryPickContinue {
 pub(crate) struct CherryPick;
 impl OpTrait for CherryPick {
     fn get_action(&self, target: &ItemData) -> Option<Action> {
-        let rev = target.rev();
-        Some(Rc::new(move |app: &mut App, term: &mut Term| {
-            let result = app.pick(
-                term,
-                PickerState::with_refs(PickerParams {
-                    prompt: "Cherry-pick".into(),
-                    refs: &git::branches_tags(&app.state.repo)?,
-                    exclude_ref: git::head_ref(&app.state.repo)?,
-                    default: rev.clone().or_else(|| selected_rev(app)),
-                    allow_custom_input: true,
-                }),
-            )?;
-
-            if let Some(data) = result {
-                cherry_pick(app, term, data.display())?;
-            }
-            Ok(())
-        }))
+        let default = target.rev();
+        Some(Action::pick_revision(
+            "Cherry-pick",
+            default,
+            crate::ops::command::Menu::CherryPick,
+            |rev, args| {
+                Action::interactive(None, move |_| {
+                    let mut cmd = Command::new("git");
+                    cmd.arg("cherry-pick").args(args).arg(rev);
+                    cmd
+                })
+            },
+        ))
     }
 
-    fn display(&self, _state: &State) -> String {
+    fn display(&self, _state: &CommandContext<'_>) -> String {
         "Cherry-pick commit(s)".into()
     }
-}
-
-fn cherry_pick(app: &mut App, term: &mut Term, input: &str) -> Res<()> {
-    let mut cmd = Command::new("git");
-    cmd.arg("cherry-pick");
-    cmd.args(app.state.pending_menu.as_ref().unwrap().args());
-    cmd.arg(input);
-    app.run_cmd_interactive(term, cmd)
 }

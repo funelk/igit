@@ -1,14 +1,12 @@
 use super::{Action, OpTrait};
+use crate::ops::CommandContext;
 use crate::{
-    app::{App, State},
-    item_data::ItemData,
-    menu::arg::Arg,
-    term::Term,
+    ops::command::{Menu, arg::Arg},
+    view_model::document::item::ItemData,
 };
 use std::{
     ffi::{OsStr, OsString},
     process::Command,
-    rc::Rc,
 };
 
 pub(crate) fn init_args() -> Vec<Arg> {
@@ -31,16 +29,14 @@ pub(crate) fn init_args() -> Vec<Arg> {
 pub(crate) struct Commit;
 impl OpTrait for Commit {
     fn get_action(&self, _target: &ItemData) -> Option<Action> {
-        Some(Rc::new(|app: &mut App, term: &mut Term| {
+        Some(Action::interactive(Some(Menu::Commit), |args| {
             let mut cmd = Command::new("git");
-            cmd.args(["commit"]);
-            cmd.args(app.state.pending_menu.as_ref().unwrap().args());
-            app.run_cmd_interactive(term, cmd)?;
-            Ok(())
+            cmd.args(["commit"]).args(args);
+            cmd
         }))
     }
 
-    fn display(&self, _state: &State) -> String {
+    fn display(&self, _state: &CommandContext<'_>) -> String {
         "Commit".into()
     }
 }
@@ -48,16 +44,14 @@ impl OpTrait for Commit {
 pub(crate) struct CommitAmend;
 impl OpTrait for CommitAmend {
     fn get_action(&self, _target: &ItemData) -> Option<Action> {
-        Some(Rc::new(|app: &mut App, term: &mut Term| {
+        Some(Action::interactive(Some(Menu::Commit), |args| {
             let mut cmd = Command::new("git");
-            cmd.args(["commit", "--amend"]);
-            cmd.args(app.state.pending_menu.as_ref().unwrap().args());
-            app.run_cmd_interactive(term, cmd)?;
-            Ok(())
+            cmd.args(["commit", "--amend"]).args(args);
+            cmd
         }))
     }
 
-    fn display(&self, _state: &State) -> String {
+    fn display(&self, _state: &CommandContext<'_>) -> String {
         "amend".into()
     }
 }
@@ -65,16 +59,14 @@ impl OpTrait for CommitAmend {
 pub(crate) struct CommitExtend;
 impl OpTrait for CommitExtend {
     fn get_action(&self, _target: &ItemData) -> Option<Action> {
-        Some(Rc::new(|app: &mut App, term: &mut Term| {
+        Some(Action::interactive(Some(Menu::Commit), |args| {
             let mut cmd = Command::new("git");
-            cmd.args(["commit", "--amend", "--no-edit"]);
-            cmd.args(app.state.pending_menu.as_ref().unwrap().args());
-            app.run_cmd_interactive(term, cmd)?;
-            Ok(())
+            cmd.args(["commit", "--amend", "--no-edit"]).args(args);
+            cmd
         }))
     }
 
-    fn display(&self, _state: &State) -> String {
+    fn display(&self, _state: &CommandContext<'_>) -> String {
         "extend".into()
     }
 }
@@ -86,9 +78,8 @@ impl OpTrait for CommitFixup {
             ItemData::Commit { oid, .. } => {
                 let rev = OsString::from(oid);
 
-                Some(Rc::new(move |app: &mut App, term: &mut Term| {
-                    let args = app.state.pending_menu.as_ref().unwrap().args();
-                    app.run_cmd_interactive(term, commit_fixup_cmd(&args, &rev))
+                Some(Action::interactive(Some(Menu::Commit), move |args| {
+                    commit_fixup_cmd(args, &rev)
                 }))
             }
             _ => None,
@@ -99,7 +90,7 @@ impl OpTrait for CommitFixup {
         true
     }
 
-    fn display(&self, _state: &State) -> String {
+    fn display(&self, _state: &CommandContext<'_>) -> String {
         "fixup".into()
     }
 }
@@ -119,10 +110,11 @@ impl OpTrait for CommitInstantFixup {
             ItemData::Commit { oid, .. } => {
                 let rev = OsString::from(oid);
 
-                Some(Rc::new(move |app: &mut App, term: &mut Term| {
-                    let args = app.state.pending_menu.as_ref().unwrap().args();
-                    app.run_cmd(term, &[], commit_fixup_cmd(&args, &rev))?;
-                    app.run_cmd(term, &[], rebase_autosquash_cmd(&rev))
+                Some(Action::background_batch(Some(Menu::Commit), move |args| {
+                    vec![
+                        (commit_fixup_cmd(args, &rev), Vec::new()),
+                        (rebase_autosquash_cmd(&rev), Vec::new()),
+                    ]
                 }))
             }
             _ => None,
@@ -133,7 +125,7 @@ impl OpTrait for CommitInstantFixup {
         true
     }
 
-    fn display(&self, _state: &State) -> String {
+    fn display(&self, _state: &CommandContext<'_>) -> String {
         "instant fixup".into()
     }
 }
